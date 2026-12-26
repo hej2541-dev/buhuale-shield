@@ -63,14 +63,12 @@
           </p>
         </div>
 
-        <!-- Supported Platforms Strip -->
+        <!-- Supported Platform Badge -->
         <div class="platform-strip" aria-label="支援平台">
           <span class="platform-chip is-active">
             <span class="material-symbols-outlined" aria-hidden="true">play_circle</span>
             <span>YouTube / Shorts</span>
           </span>
-          <span class="platform-chip is-soon">TikTok · 規劃中</span>
-          <span class="platform-chip is-soon">IG Reels · 規劃中</span>
         </div>
 
         <!-- Local Google Takeout Import Bar -->
@@ -319,6 +317,14 @@
           </form>
           <div id="keyword-feedback" class="inline-feedback" aria-live="polite"></div>
           <div id="keyword-list" class="keyword-list" aria-label="已新增的自訂關鍵字"></div>
+
+          <div id="quick-channel-block" class="quick-channel-block">
+            <div class="quick-channel-head">
+              <span class="material-symbols-outlined" style="font-size:16px;color:#1E7F7F;" aria-hidden="true">person_off</span>
+              <span>從常看頻道一鍵加入黑名單</span>
+            </div>
+            <div id="quick-channel-list" class="quick-channel-list"></div>
+          </div>
         </article>
 
         <!-- Real-Time Record Blacklist Match Summary -->
@@ -340,87 +346,90 @@
           <ul id="history-match-list" class="match-list"></ul>
         </article>
 
-        <!-- Content Filter Tester -->
-        <article class="card">
-          <div class="card-header">
+        <!-- Collapsible Content Filter Tester (Collapsed by default) -->
+        <details id="filter-tester-details" class="card collapsible-card">
+          <summary class="collapsible-summary">
             <div class="card-header-left">
               <div class="icon-badge teal">
                 <span class="material-symbols-outlined" aria-hidden="true">smart_display</span>
               </div>
               <div>
                 <h2 class="card-title">內容過濾測試</h2>
-                <p class="card-subtitle">切換範例影片或手動輸入標題／標籤，即時確認過濾結果</p>
+                <p class="card-subtitle">展開測試範例影片或手動輸入標題／標籤</p>
               </div>
             </div>
-          </div>
+            <span class="material-symbols-outlined collapsible-chevron" aria-hidden="true">expand_more</span>
+          </summary>
 
-          <div class="sample-switcher">
-            <button id="prev-sample-btn" type="button" class="btn btn-secondary btn-sm" aria-label="上一支範例影片">
-              <span class="material-symbols-outlined" style="font-size:18px;" aria-hidden="true">chevron_left</span>
-              <span>上一支</span>
-            </button>
-            <div id="sample-dots" class="sample-dots" role="group" aria-label="選擇範例影片"></div>
-            <button id="next-sample-btn" type="button" class="btn btn-secondary btn-sm" aria-label="下一支範例影片">
-              <span>下一支</span>
-              <span class="material-symbols-outlined" style="font-size:18px;" aria-hidden="true">chevron_right</span>
-            </button>
-          </div>
-
-          <div class="tester-fields">
-            <div class="field-group">
-              <label for="test-title-input" class="field-label">影片標題</label>
-              <input id="test-title-input" type="text" class="text-input" placeholder="例如：限時開箱超好用小物實測 #shorts">
+          <div class="collapsible-body">
+            <div class="sample-switcher">
+              <button id="prev-sample-btn" type="button" class="btn btn-secondary btn-sm" aria-label="上一支範例影片">
+                <span class="material-symbols-outlined" style="font-size:18px;" aria-hidden="true">chevron_left</span>
+                <span>上一支</span>
+              </button>
+              <div id="sample-dots" class="sample-dots" role="group" aria-label="選擇範例影片"></div>
+              <button id="next-sample-btn" type="button" class="btn btn-secondary btn-sm" aria-label="下一支範例影片">
+                <span>下一支</span>
+                <span class="material-symbols-outlined" style="font-size:18px;" aria-hidden="true">chevron_right</span>
+              </button>
             </div>
-            <div class="field-group">
-              <label for="test-tags-input" class="field-label">Hashtag / 關鍵字（以空白或逗號分隔）</label>
-              <input id="test-tags-input" type="text" class="text-input" placeholder="例如：#shorts #開箱">
-            </div>
-            <div class="field-group">
-              <label for="test-cat-select" class="field-label">影片類別判定</label>
-              <select id="test-cat-select" class="select-input">
-                <option value="AUTO">自動依內容關鍵字偵測</option>
-                <option value="美妝穿搭">美妝穿搭</option>
-                <option value="兒童內容">兒童內容</option>
-                <option value="帶貨開箱">帶貨開箱</option>
-                <option value="深夜高刺激影片">深夜高刺激影片</option>
-                <option value="挑戰惡搞">挑戰惡搞</option>
-                <option value="學習與音樂">學習與音樂（正向安全）</option>
-              </select>
-            </div>
-          </div>
 
-          <div id="feed-status-bar" class="feed-status-bar is-allowed" role="status" aria-live="polite">
-            <span id="feed-status-icon" class="material-symbols-outlined" aria-hidden="true">check_circle</span>
-            <span id="feed-status-text">允許播放</span>
-          </div>
-
-          <div id="feed-card-stage" class="feed-card-stage">
-            <div id="feed-preview-visual" class="feed-preview-visual" data-theme="amber">
-              <div class="feed-top-row">
-                <span id="feed-cat-badge" class="feed-cat-tag">帶貨開箱</span>
-                <span id="feed-duration-badge" class="feed-duration">0:48</span>
+            <div class="tester-fields">
+              <div class="field-group">
+                <label for="test-title-input" class="field-label">影片標題</label>
+                <input id="test-title-input" type="text" class="text-input" placeholder="例如：限時開箱超好用小物實測 #shorts">
               </div>
-              <div class="feed-center-play" aria-hidden="true">
-                <div class="play-circle">
-                  <span class="material-symbols-outlined">play_arrow</span>
+              <div class="field-group">
+                <label for="test-tags-input" class="field-label">Hashtag / 關鍵字（以空白或逗號分隔）</label>
+                <input id="test-tags-input" type="text" class="text-input" placeholder="例如：#shorts #開箱">
+              </div>
+              <div class="field-group">
+                <label for="test-cat-select" class="field-label">影片類別判定</label>
+                <select id="test-cat-select" class="select-input">
+                  <option value="AUTO">自動依內容關鍵字偵測</option>
+                  <option value="美妝穿搭">美妝穿搭</option>
+                  <option value="兒童內容">兒童內容</option>
+                  <option value="帶貨開箱">帶貨開箱</option>
+                  <option value="深夜高刺激影片">深夜高刺激影片</option>
+                  <option value="挑戰惡搞">挑戰惡搞</option>
+                  <option value="學習與音樂">學習與音樂（正向安全）</option>
+                </select>
+              </div>
+            </div>
+
+            <div id="feed-status-bar" class="feed-status-bar is-allowed" role="status" aria-live="polite">
+              <span id="feed-status-icon" class="material-symbols-outlined" aria-hidden="true">check_circle</span>
+              <span id="feed-status-text">允許播放</span>
+            </div>
+
+            <div id="feed-card-stage" class="feed-card-stage">
+              <div id="feed-preview-visual" class="feed-preview-visual" data-theme="amber">
+                <div class="feed-top-row">
+                  <span id="feed-cat-badge" class="feed-cat-tag">帶貨開箱</span>
+                  <span id="feed-duration-badge" class="feed-duration">0:48</span>
+                </div>
+                <div class="feed-center-play" aria-hidden="true">
+                  <div class="play-circle">
+                    <span class="material-symbols-outlined">play_arrow</span>
+                  </div>
+                </div>
+                <div class="feed-bottom-info">
+                  <span id="feed-creator-text" class="feed-creator">好物快開箱 · 18.4 萬 次觀看</span>
+                  <h3 id="feed-title-text" class="feed-video-title">直播限定！99 元超狂手機殼大禮包開箱實測 #shorts</h3>
+                  <span id="feed-tags-text" class="feed-hashtags">#shorts #開箱 #限時搶購</span>
                 </div>
               </div>
-              <div class="feed-bottom-info">
-                <span id="feed-creator-text" class="feed-creator">好物快開箱 · 18.4 萬 次觀看</span>
-                <h3 id="feed-title-text" class="feed-video-title">直播限定！99 元超狂手機殼大禮包開箱實測 #shorts</h3>
-                <span id="feed-tags-text" class="feed-hashtags">#shorts #開箱 #限時搶購</span>
-              </div>
-            </div>
 
-            <div id="feed-block-overlay" class="feed-block-overlay" hidden>
-              <div class="feed-block-icon" aria-hidden="true">
-                <span class="material-symbols-outlined">visibility_off</span>
+              <div id="feed-block-overlay" class="feed-block-overlay" hidden>
+                <div class="feed-block-icon" aria-hidden="true">
+                  <span class="material-symbols-outlined">visibility_off</span>
+                </div>
+                <p class="feed-block-title">已自動模糊遮蔽</p>
+                <p id="feed-block-reason" class="feed-block-reason">已過濾：命中『帶貨開箱』黑名單</p>
               </div>
-              <p class="feed-block-title">已自動模糊遮蔽</p>
-              <p id="feed-block-reason" class="feed-block-reason">已過濾：命中『帶貨開箱』黑名單</p>
             </div>
           </div>
-        </article>
+        </details>
       </section>
 
       <!-- ================================================================
@@ -432,7 +441,7 @@
           <p class="page-desc">用溫和減刺激取代強制封鎖，守住睡前關鍵 1 小時。</p>
         </div>
 
-        <!-- Daily Limit Card -->
+        <!-- Daily Limit / Video Goal Card (Adapts unit to data mode) -->
         <article class="card">
           <div class="card-header">
             <div class="card-header-left">
@@ -440,21 +449,21 @@
                 <span class="material-symbols-outlined" aria-hidden="true">hourglass_bottom</span>
               </div>
               <div>
-                <h2 class="card-title">每日 YouTube / Shorts 上限</h2>
-                <p class="card-subtitle">同步套用於預設分析圖表與每日目標提醒</p>
+                <h2 id="limit-card-title" class="card-title">每日 YouTube / Shorts 上限</h2>
+                <p id="limit-card-subtitle" class="card-subtitle">同步套用於預設分析圖表與每日目標提醒</p>
               </div>
             </div>
           </div>
 
           <div class="control-value-row">
-            <div class="big-mono"><span id="daily-limit-value">75</span><span class="unit">分鐘 / 日</span></div>
+            <div class="big-mono"><span id="daily-limit-value">75</span><span id="daily-limit-unit" class="unit">分鐘 / 日</span></div>
             <div class="stepper-group">
-              <button id="limit-minus-btn" type="button" class="stepper-btn" aria-label="減少 5 分鐘">-5</button>
-              <button id="limit-plus-btn" type="button" class="stepper-btn" aria-label="增加 5 分鐘">+5</button>
+              <button id="limit-minus-btn" type="button" class="stepper-btn" aria-label="減少 5">-5</button>
+              <button id="limit-plus-btn" type="button" class="stepper-btn" aria-label="增加 5">+5</button>
             </div>
           </div>
-          <input id="daily-limit-slider" type="range" class="range-slider" min="30" max="150" step="5" value="75" aria-label="每日 YouTube / Shorts 使用上限滑桿">
-          <div class="range-ticks">
+          <input id="daily-limit-slider" type="range" class="range-slider" min="30" max="150" step="5" value="75" aria-label="每日 YouTube / Shorts 目標滑桿">
+          <div id="limit-range-ticks" class="range-ticks">
             <span>30m</span>
             <span>60m</span>
             <span>90m</span>

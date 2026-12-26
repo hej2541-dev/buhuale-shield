@@ -87,6 +87,7 @@
     blacklistedCategories: ['美妝穿搭', '帶貨開箱', '深夜高刺激影片'],
     customKeywords: ['#開箱', '#限時搶購', '#宵夜吃播'],
     dailyLimitMinutes: 75,
+    dailyVideoGoal: 20,
     bedtime: '23:00',
     grayscaleEnabled: false,
     streakDays: 4,
@@ -122,6 +123,7 @@
           ? parsed.customKeywords
           : [...DEFAULT_STATE.customKeywords],
         dailyLimitMinutes: clampNumber(parsed.dailyLimitMinutes, 30, 150, DEFAULT_STATE.dailyLimitMinutes),
+        dailyVideoGoal: clampNumber(parsed.dailyVideoGoal, 5, 60, DEFAULT_STATE.dailyVideoGoal),
         bedtime: typeof parsed.bedtime === 'string' && /^\d{2}:\d{2}$/.test(parsed.bedtime)
           ? parsed.bedtime
           : DEFAULT_STATE.bedtime,
@@ -139,6 +141,7 @@
       blacklistedCategories: [...DEFAULT_STATE.blacklistedCategories],
       customKeywords: [...DEFAULT_STATE.customKeywords],
       dailyLimitMinutes: DEFAULT_STATE.dailyLimitMinutes,
+      dailyVideoGoal: DEFAULT_STATE.dailyVideoGoal,
       bedtime: DEFAULT_STATE.bedtime,
       grayscaleEnabled: DEFAULT_STATE.grayscaleEnabled,
       streakDays: DEFAULT_STATE.streakDays,
@@ -374,7 +377,9 @@
         takeoutData = parseGoogleTakeout(parsed);
         dataMode = 'takeout';
         syncConnectionUI();
+        renderShieldPage();
         renderAnalytics();
+        renderQuickChannelBlock();
         renderHistoryBlacklistMatches();
         updateReadingDynamicText();
       } catch (err) {
@@ -397,7 +402,9 @@
     takeoutData = null;
     document.getElementById('import-error-banner').hidden = true;
     syncConnectionUI();
+    renderShieldPage();
     renderAnalytics();
+    renderQuickChannelBlock();
     renderHistoryBlacklistMatches();
     updateReadingDynamicText();
   }
@@ -587,7 +594,10 @@
       if (categoryChart) categoryChart.resize();
       if (trendChart) trendChart.resize();
     } else if (pageId === 'filter') {
+      renderQuickChannelBlock();
       renderHistoryBlacklistMatches();
+    } else if (pageId === 'shield') {
+      renderShieldPage();
     } else if (pageId === 'reading') {
       updateReadingDynamicText();
     }
@@ -687,7 +697,8 @@
     const matchStats = computeRecordBlacklistMatches();
     const total = Math.max(1, td.totalCount);
     const latePct = calcPct(td.lateNightCount, total);
-    const shortsPct = calcPct(td.shortsCount, total);
+    const topChannel = td.topChannels[0] || { name: '無頻道', count: 0 };
+    const topChannelPct = calcPct(topChannel.count, total);
     const hitPct = calcPct(matchStats.matchedCount, total);
 
     document.getElementById('title-analytics').textContent = '近期觀看分析';
@@ -727,8 +738,8 @@
 
     setProgressRow(1, '深夜 23:00–05:00 活躍佔比', latePct, latePct.raw >= 20 ? 'is-red' : 'is-amber',
       `${td.lateNightCount} 支 / ${td.totalCount} 支（Takeout 不含觀看時長）`);
-    setProgressRow(2, '疑似 Shorts 影片佔比', shortsPct, 'is-amber',
-      `${td.shortsCount} 支 / ${td.totalCount} 支（依 #shorts / /shorts/ 粗略標記）`);
+    setProgressRow(2, '第 1 名頻道佔比', topChannelPct, topChannelPct.raw >= 40 ? 'is-amber' : 'is-teal',
+      `「${topChannel.name}」共 ${topChannel.count} 支 / ${td.totalCount} 支（另依 #shorts 粗略辨識 ${td.shortsCount} 支疑似 Shorts）`);
     setProgressRow(3, '命中黑名單關鍵字佔比', hitPct, hitPct.raw >= 30 ? 'is-red' : 'is-teal',
       `${matchStats.matchedCount} 支 / ${td.totalCount} 支（依目前 ${state.blacklistedCategories.length} 類與 ${state.customKeywords.length} 個關鍵字）`);
 
@@ -1149,6 +1160,7 @@
           state.customKeywords.splice(i, 1);
           saveState();
           renderKeywordList();
+          renderQuickChannelBlock();
           renderHistoryBlacklistMatches();
           evaluateCurrentFeedInput();
           if (dataMode === 'takeout') renderAnalytics();
@@ -1180,9 +1192,51 @@
     input.value = '';
     feedback.textContent = '';
     renderKeywordList();
+    renderQuickChannelBlock();
     renderHistoryBlacklistMatches();
     evaluateCurrentFeedInput();
     if (dataMode === 'takeout') renderAnalytics();
+  }
+
+  function renderQuickChannelBlock() {
+    const listEl = document.getElementById('quick-channel-list');
+    if (!listEl) return;
+
+    if (dataMode !== 'takeout' || !takeoutData || takeoutData.topChannels.length === 0) {
+      listEl.innerHTML = '<span class="section-meta">匯入本機 YouTube 紀錄後，可從最常看的前 3 名頻道一鍵加入黑名單。</span>';
+      return;
+    }
+
+    const top3 = takeoutData.topChannels.slice(0, 3);
+    listEl.innerHTML = top3.map((ch) => {
+      const added = state.customKeywords.some((k) => k.toLowerCase() === ch.name.toLowerCase());
+      return `
+        <button type="button" class="quick-channel-btn ${added ? 'is-added' : ''}" data-channel-name="${escapeHtml(ch.name)}" aria-pressed="${added}">
+          <span class="material-symbols-outlined" aria-hidden="true">${added ? 'check_circle' : 'add_circle'}</span>
+          <span>${escapeHtml(ch.name)}</span>
+          <span class="quick-channel-count">${ch.count}支</span>
+        </button>
+      `;
+    }).join('');
+
+    listEl.querySelectorAll('.quick-channel-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const chName = btn.dataset.channelName;
+        if (!chName) return;
+        const idx = state.customKeywords.findIndex((k) => k.toLowerCase() === chName.toLowerCase());
+        if (idx >= 0) {
+          state.customKeywords.splice(idx, 1);
+        } else {
+          state.customKeywords.push(chName);
+        }
+        saveState();
+        renderKeywordList();
+        renderQuickChannelBlock();
+        renderHistoryBlacklistMatches();
+        evaluateCurrentFeedInput();
+        renderAnalytics();
+      });
+    });
   }
 
   function renderHistoryBlacklistMatches() {
@@ -1308,8 +1362,34 @@
   // Page 3: Bedtime Shield, Grayscale & Sleep Challenge
   // ========================================================================
   function renderShieldPage() {
-    document.getElementById('daily-limit-value').textContent = String(state.dailyLimitMinutes);
-    document.getElementById('daily-limit-slider').value = String(state.dailyLimitMinutes);
+    const titleEl = document.getElementById('limit-card-title');
+    const subtitleEl = document.getElementById('limit-card-subtitle');
+    const valueEl = document.getElementById('daily-limit-value');
+    const unitEl = document.getElementById('daily-limit-unit');
+    const sliderEl = document.getElementById('daily-limit-slider');
+    const ticksEl = document.getElementById('limit-range-ticks');
+
+    if (dataMode === 'takeout') {
+      titleEl.textContent = '每日觀看目標';
+      subtitleEl.textContent = '依本機 YouTube 紀錄設定每日理想觀看支數（不含時長推測）';
+      valueEl.textContent = String(state.dailyVideoGoal);
+      unitEl.textContent = '支 / 日';
+      sliderEl.min = '5';
+      sliderEl.max = '60';
+      sliderEl.step = '5';
+      sliderEl.value = String(state.dailyVideoGoal);
+      ticksEl.innerHTML = '<span>5支</span><span>15支</span><span>30支</span><span>45支</span><span>60支</span>';
+    } else {
+      titleEl.textContent = '每日 YouTube / Shorts 上限';
+      subtitleEl.textContent = '同步套用於預設分析圖表與每日目標提醒';
+      valueEl.textContent = String(state.dailyLimitMinutes);
+      unitEl.textContent = '分鐘 / 日';
+      sliderEl.min = '30';
+      sliderEl.max = '150';
+      sliderEl.step = '5';
+      sliderEl.value = String(state.dailyLimitMinutes);
+      ticksEl.innerHTML = '<span>30m</span><span>60m</span><span>90m</span><span>120m</span><span>150m</span>';
+    }
 
     document.getElementById('bedtime-input').value = state.bedtime;
     document.getElementById('preview-lock-btn-text').textContent = '立即進入睡前護盾';
@@ -1350,10 +1430,17 @@
   }
 
   function updateDailyLimit(newVal) {
-    state.dailyLimitMinutes = clampNumber(newVal, 30, 150, 75);
-    saveState();
-    renderShieldPage();
-    if (dataMode === 'default') renderAnalytics();
+    if (dataMode === 'takeout') {
+      state.dailyVideoGoal = clampNumber(newVal, 5, 60, DEFAULT_STATE.dailyVideoGoal);
+      saveState();
+      renderShieldPage();
+      updateReadingDynamicText();
+    } else {
+      state.dailyLimitMinutes = clampNumber(newVal, 30, 150, DEFAULT_STATE.dailyLimitMinutes);
+      saveState();
+      renderShieldPage();
+      renderAnalytics();
+    }
   }
 
   function updateBedtime(newTime) {
@@ -1482,12 +1569,13 @@
     const parentSleepEl = document.getElementById('reading-parent-sleep-text');
 
     if (dataMode === 'takeout' && takeoutData) {
+      const topName = takeoutData.topChannels[0]?.name || '常看頻道';
       parentSleepEl.innerHTML =
-        `本機匯入紀錄顯示 <strong>23:00–05:00</strong> 共有 <strong>${takeoutData.lateNightCount} 支</strong>活躍影片。建議與孩子約定「客廳充電區」，在 <span id="reading-parent-bedtime" class="mono">${escapeHtml(state.bedtime)}</span> 護盾啟動時一起把手機放房外。`;
+        `最近最常出現的是 <strong>${escapeHtml(topName)}</strong>，<strong>23:00–05:00</strong> 共有 <strong>${takeoutData.lateNightCount} 支</strong>活躍紀錄。建議與孩子約定「客廳充電區」，在 <span id="reading-parent-bedtime" class="mono">${escapeHtml(state.bedtime)}</span> 護盾啟動時一起把手機放房外。`;
       document.getElementById('reading-teen-prompt').textContent =
-        `主動和家人分享本週報表，你可以這樣說：「我有把${blockedText}設進黑名單，也開始練習睡前 1 小時放手機，目前已經連續 ${state.streakDays} 天達成！」`;
+        `主動和家人分享本機紀錄，你可以這樣說：「我最近最常看的是 ${topName}，23:00–05:00 有 ${takeoutData.lateNightCount} 支；我有把${blockedText}設進黑名單，目標每天控制在 ${state.dailyVideoGoal} 支內，目前已連續 ${state.streakDays} 天完成睡前挑戰！」`;
       document.getElementById('reading-parent-prompt').textContent =
-        `試著先肯定孩子已連續 ${state.streakDays} 天完成睡前挑戰，再一起聊聊：「你最近在 YouTube 上看了 ${takeoutData.totalCount} 支影片，其中哪些是你最喜歡或想保留的呢？」`;
+        `試著先肯定孩子已連續 ${state.streakDays} 天完成睡前挑戰，再一起聊聊：「最近最常出現的是 ${topName}，23:00–05:00 共有 ${takeoutData.lateNightCount} 支，我們要不要一起挑幾個白天看的頻道、晚上留給休息？」`;
     } else {
       parentSleepEl.innerHTML =
         `預設資料顯示 <span id="reading-parent-bedtime" class="mono">${escapeHtml(state.bedtime)}</span> 後累計 ${appData.meta.totalLateNightMinutes} 分鐘使用。建議與孩子約定「客廳充電區」，在睡前護盾啟動時一起把手機放房外。`;
@@ -1542,6 +1630,7 @@
         ['平日觀看支數', td.weekdayCount],
         ['週末觀看支數', td.weekendCount],
         ['命中黑名單支數', matchStats.matchedCount],
+        ['每日觀看目標（支/日）', state.dailyVideoGoal],
         ['睡前護盾設定時間', state.bedtime],
         ['連續睡眠挑戰天數', state.streakDays],
         ['已開啟類別黑名單', state.blacklistedCategories.join(' / ') || '無'],
@@ -1613,11 +1702,11 @@
         `2. 平日 vs 週末：平日 ${td.weekdayCount} 支 / 週末 ${td.weekendCount} 支`,
         `3. 深夜 23:00–05:00 活躍：${td.lateNightCount} 支`,
         `4. 命中黑名單關鍵字：${matchStats.matchedCount} 支`,
-        `5. 睡前護盾時間：${state.bedtime}（連續挑戰 ${state.streakDays} 天）`,
+        `5. 每日觀看目標：${state.dailyVideoGoal} 支/日｜睡前護盾：${state.bedtime}（連續挑戰 ${state.streakDays} 天）`,
         `6. 常看頻道 Top 5：${td.topChannels.map((c) => `${c.name}(${c.count})`).join('、')}`,
         '--------------------------------------------',
         '【非衝突式親子共讀建議】',
-        `試著先肯定孩子已連續 ${state.streakDays} 天完成睡前挑戰，再一起聊聊最近最常看的頻道與睡前 1 小時放手機的約定。`
+        `試著先肯定孩子已連續 ${state.streakDays} 天完成睡前挑戰，再一起聊聊：「最近最常出現的是 ${td.topChannels[0]?.name || '常看頻道'}，23:00–05:00 共有 ${td.lateNightCount} 支，我們要不要一起設定晚上休息的約定？」`
       ];
     } else {
       const meta = appData.meta;
@@ -1666,6 +1755,7 @@
     syncConnectionUI();
     renderCategoryChips();
     renderKeywordList();
+    renderQuickChannelBlock();
     renderHistoryBlacklistMatches();
     loadSampleVideo(0);
     renderShieldPage();
@@ -1716,10 +1806,12 @@
       updateDailyLimit(e.target.value);
     });
     document.getElementById('limit-minus-btn').addEventListener('click', () => {
-      updateDailyLimit(state.dailyLimitMinutes - 5);
+      const current = dataMode === 'takeout' ? state.dailyVideoGoal : state.dailyLimitMinutes;
+      updateDailyLimit(current - 5);
     });
     document.getElementById('limit-plus-btn').addEventListener('click', () => {
-      updateDailyLimit(state.dailyLimitMinutes + 5);
+      const current = dataMode === 'takeout' ? state.dailyVideoGoal : state.dailyLimitMinutes;
+      updateDailyLimit(current + 5);
     });
 
     document.querySelectorAll('.preset-btn').forEach((btn) => {
@@ -1792,6 +1884,7 @@
     syncConnectionUI();
     renderCategoryChips();
     renderKeywordList();
+    renderQuickChannelBlock();
     renderHistoryBlacklistMatches();
     loadSampleVideo(0);
     renderShieldPage();

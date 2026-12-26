@@ -1616,6 +1616,112 @@ code {
   color: var(--on-surface-variant);
 }
 
+/* Quick Add Top Channels to Blacklist */
+.quick-channel-block {
+  margin-top: 4px;
+  padding-top: 12px;
+  border-top: 1px dashed var(--outline-variant);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.quick-channel-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--deep-navy);
+}
+
+.quick-channel-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.quick-channel-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 44px;
+  padding: 8px 12px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--outline-variant);
+  background-color: var(--surface-low);
+  color: var(--deep-navy);
+  font-size: 13px;
+  font-weight: 600;
+  transition: background-color var(--t-fast), border-color var(--t-fast), color var(--t-fast);
+}
+
+.quick-channel-btn:hover {
+  border-color: var(--brand-teal);
+  background-color: var(--primary-container);
+}
+
+.quick-channel-btn.is-added {
+  background-color: var(--error-container);
+  border-color: rgba(192, 74, 74, 0.45);
+  color: var(--on-error-container);
+}
+
+.quick-channel-btn .material-symbols-outlined {
+  font-size: 16px;
+}
+
+.quick-channel-count {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  opacity: 0.78;
+}
+
+/* Collapsible Content Filter Tester Card */
+.collapsible-card {
+  gap: 0;
+}
+
+.collapsible-summary {
+  list-style: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-sm);
+  cursor: pointer;
+  min-height: 44px;
+  user-select: none;
+}
+
+.collapsible-summary::-webkit-details-marker {
+  display: none;
+}
+
+.collapsible-summary:focus-visible {
+  outline: 2px solid var(--brand-teal);
+  outline-offset: 4px;
+  border-radius: var(--radius-sm);
+}
+
+.collapsible-chevron {
+  font-size: 24px;
+  color: var(--on-surface-variant);
+  transition: transform var(--t-surface);
+}
+
+.collapsible-card[open] .collapsible-chevron {
+  transform: rotate(180deg);
+}
+
+.collapsible-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-md);
+  margin-top: var(--space-md);
+  padding-top: var(--space-md);
+  border-top: 1px solid var(--outline-variant);
+}
+
 /* ==========================================================================
    Bottom Navigation Bar (iPhone Safe-Area Bottom Inset)
    ========================================================================== */
