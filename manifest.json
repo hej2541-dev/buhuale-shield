@@ -1,0 +1,20 @@
+{
+  "name": "不滑了",
+  "short_name": "不滑了",
+  "description": "YouTube / YouTube Shorts 自主護盾：本機觀看紀錄分析、內容黑名單過濾與睡前 1 小時溫和護盾。",
+  "display": "standalone",
+  "start_url": "./",
+  "scope": "./",
+  "orientation": "portrait",
+  "lang": "zh-Hant",
+  "theme_color": "#1E7F7F",
+  "background_color": "#F7F9FA",
+  "icons": [
+    {
+      "src": "./icon.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

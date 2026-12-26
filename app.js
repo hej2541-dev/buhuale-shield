@@ -1,29 +1,32 @@
 /* ==========================================================================
-   不滑了｜短影音自主護盾 — Client-side Interactive Logic
-   Pure frontend (no backend required). Persists settings in localStorage.
+   不滑了｜YouTube / Shorts 自主護盾 — Client-side Interactive PWA Logic
+   100% local processing (no backend, no uploads). Supports Google Takeout
+   watch-history.json import with honest count-based analytics.
    ========================================================================== */
 
 (function () {
   'use strict';
 
   const STORAGE_KEY = 'buhuale_shield_state_v1';
-  const BUFFER_DURATION_SEC = 5 * 60; // 5 minutes
+  const BUFFER_DURATION_SEC = 5 * 60;
+  const TAKEOUT_DAYS_WINDOW = 90;
+  const TAKEOUT_MAX_RECORDS = 1000;
 
   const FILTER_CATEGORIES = [
-    { id: '美妝穿搭', icon: 'face_retouching_natural', keywords: ['美妝', '穿搭', '彩妝', '唇釉', '底妝', '顯瘦', '妝容', '偽素顏', '護膚'] },
-    { id: '兒童內容', icon: 'child_care', keywords: ['兒童', '卡通', '兒歌', '黏土', '寶寶', '動畫', '小恐龍', '玩具故事'] },
-    { id: '帶貨開箱', icon: 'shopping_bag', keywords: ['帶貨', '開箱', '限時', '搶購', '禮包', '盲盒', '團購', '下單', '好物', '平價'] },
-    { id: '深夜高刺激影片', icon: 'bolt', keywords: ['深夜', '凌晨', '宵夜', '吃播', '驚悚', '高能', '電音', '恐怖', '反轉', '刺激', '爆辣'] },
-    { id: '挑戰惡搞', icon: 'celebration', keywords: ['挑戰', '惡搞', '整人', '懲罰', '憋笑', 'prank'] }
+    { id: '美妝穿搭', icon: 'face_retouching_natural', keywords: ['美妝', '穿搭', '彩妝', '唇釉', '底妝', '顯瘦', '妝容', '偽素顏', '護膚', 'makeup', 'fashion', 'ootd'] },
+    { id: '兒童內容', icon: 'child_care', keywords: ['兒童', '卡通', '兒歌', '黏土', '寶寶', '動畫', '小恐龍', '玩具故事', 'kids', 'cartoon', 'nursery'] },
+    { id: '帶貨開箱', icon: 'shopping_bag', keywords: ['帶貨', '開箱', '限時', '搶購', '禮包', '盲盒', '團購', '下單', '好物', '平價', 'unbox', 'unboxing', 'haul'] },
+    { id: '深夜高刺激影片', icon: 'bolt', keywords: ['深夜', '凌晨', '宵夜', '吃播', '驚悚', '高能', '電音', '恐怖', '反轉', '刺激', '爆辣', 'mukbang', 'horror', 'asmr'] },
+    { id: '挑戰惡搞', icon: 'celebration', keywords: ['挑戰', '惡搞', '整人', '懲罰', '憋笑', 'prank', 'challenge'] }
   ];
 
-  // Fallback embedded dataset so file:// or offline open still works identically to sample_data.json
+  // Embedded fallback matching sample_data.json (ensures offline & file:// open work identically)
   const FALLBACK_DATA = {
     meta: {
-      appName: '不滑了｜短影音自主護盾',
-      userProfile: '12–15 歲青少年自主調節示範帳號（小宇）',
+      appName: '不滑了｜YouTube / Shorts 自主護盾',
+      userProfile: '12–15 歲青少年自主調節基準資料（預設範例）',
       weekRange: '2026/12/20 – 2026/12/26',
-      platform: 'TikTok',
+      platform: 'YouTube / YouTube Shorts',
       sleepDelayRiskMinutes: 58,
       lateNightThreshold: '23:00',
       weekdayAvgMinutes: 68,
@@ -53,30 +56,30 @@
       { category: '兒童內容', minutes: 52, filterable: true, color: '#6E7979' }
     ],
     watchHistory: [
-      { id: 'w01', date: '2026-12-26', dayLabel: '週日', time: '16:20', after23: false, title: '3 分鐘學會 Lo-fi 吉他和弦轉換', creator: '@guitar.notes', category: '學習與音樂', hashtags: ['#音樂學習', '#吉他練習'], durationMinutes: 18 },
-      { id: 'w02', date: '2026-12-26', dayLabel: '週日', time: '15:05', after23: false, title: '冬季顯瘦穿搭 5 套平價示範', creator: '@momo.style', category: '美妝穿搭', hashtags: ['#穿搭', '#美妝穿搭', '#冬季'], durationMinutes: 24 },
-      { id: 'w03', date: '2026-12-25', dayLabel: '週六', time: '21:15', after23: false, title: '超狂盲盒限時開箱！最後一件竟然中隱藏版', creator: '@unbox.daily', category: '帶貨開箱', hashtags: ['#開箱', '#限時搶購', '#盲盒'], durationMinutes: 29 },
-      { id: 'w04', date: '2026-12-25', dayLabel: '週六', time: '19:40', after23: false, title: '校園 10 秒憋笑挑戰，最後一個太狠了', creator: '@prank.crew', category: '挑戰惡搞', hashtags: ['#挑戰', '#惡搞', '#校園'], durationMinutes: 26 },
-      { id: 'w05', date: '2026-12-24', dayLabel: '週五', time: '20:10', after23: false, title: '段考物理必背公式動畫記憶法', creator: '@study.spark', category: '學習與音樂', hashtags: ['#讀書筆記', '#物理', '#國中'], durationMinutes: 22 },
-      { id: 'w06', date: '2026-12-24', dayLabel: '週五', time: '18:30', after23: false, title: '開架唇釉 6 色黃皮實測無濾鏡', creator: '@lip.lab', category: '美妝穿搭', hashtags: ['#美妝', '#唇釉試色'], durationMinutes: 20 },
-      { id: 'w07', date: '2026-12-23', dayLabel: '週四', time: '21:45', after23: false, title: '超可愛兒童卡通黏土故事合集', creator: '@kid.clay', category: '兒童內容', hashtags: ['#兒童卡通', '#手作'], durationMinutes: 16 },
-      { id: 'w08', date: '2026-12-22', dayLabel: '週三', time: '23:18', after23: true, title: '深夜極限爆吃辣火雞麵 ASMR 宵夜吃播', creator: '@midnight.bite', category: '深夜高刺激影片', hashtags: ['#宵夜吃播', '#深夜', '#ASMR'], durationMinutes: 14 },
-      { id: 'w09', date: '2026-12-22', dayLabel: '週三', time: '19:20', after23: false, title: '夜市百元神奇小物帶貨開箱實測', creator: '@shop.now.tw', category: '帶貨開箱', hashtags: ['#開箱', '#帶貨', '#好物推薦'], durationMinutes: 21 },
-      { id: 'w10', date: '2026-12-21', dayLabel: '週二', time: '23:32', after23: true, title: '15 秒反轉都市傳說驚悚音效版', creator: '@twist.zone', category: '深夜高刺激影片', hashtags: ['#深夜高刺激', '#反轉', '#都市傳說'], durationMinutes: 22 },
-      { id: 'w11', date: '2026-12-21', dayLabel: '週二', time: '18:55', after23: false, title: '雙人默契接歌懲罰大挑戰', creator: '@fun.duo', category: '挑戰惡搞', hashtags: ['#挑戰惡搞', '#接歌'], durationMinutes: 19 },
-      { id: 'w12', date: '2026-12-20', dayLabel: '週一', time: '23:12', after23: true, title: '快節奏電音霓虹視覺衝擊合集（停不下來）', creator: '@neon.pulse', category: '深夜高刺激影片', hashtags: ['#深夜', '#高能剪輯', '#電音'], durationMinutes: 15 },
-      { id: 'w13', date: '2026-12-20', dayLabel: '週一', time: '17:45', after23: false, title: '英文單字詞根速記 5 分鐘挑戰', creator: '@eng.bites', category: '學習與音樂', hashtags: ['#英文學習', '#會考'], durationMinutes: 14 },
-      { id: 'w14', date: '2026-12-20', dayLabel: '週一', time: '16:30', after23: false, title: '早八偽素顏 5 分鐘快速底妝教學', creator: '@daily.glow', category: '美妝穿搭', hashtags: ['#美妝', '#偽素顏', '#穿搭'], durationMinutes: 17 }
+      { id: 'w01', date: '2026-12-26', dayLabel: '週日', time: '16:20', after23: false, title: '3 分鐘學會 Lo-fi 木吉他和弦轉換 #shorts', creator: 'Guitar Notes TW', titleUrl: 'https://www.youtube.com/shorts/demo001', category: '學習與音樂', hashtags: ['#shorts', '#音樂學習', '#吉他練習'], durationMinutes: 18 },
+      { id: 'w02', date: '2026-12-26', dayLabel: '週日', time: '15:05', after23: false, title: '冬季顯瘦穿搭 5 套平價示範 #shorts', creator: 'Momo Style Daily', titleUrl: 'https://www.youtube.com/shorts/demo002', category: '美妝穿搭', hashtags: ['#shorts', '#穿搭', '#美妝穿搭'], durationMinutes: 24 },
+      { id: 'w03', date: '2026-12-25', dayLabel: '週六', time: '21:15', after23: false, title: '超狂盲盒限時開箱！最後一件竟然中隱藏版', creator: '開箱日常 Lab', titleUrl: 'https://www.youtube.com/watch?v=demo003', category: '帶貨開箱', hashtags: ['#開箱', '#限時搶購', '#盲盒'], durationMinutes: 29 },
+      { id: 'w04', date: '2026-12-25', dayLabel: '週六', time: '19:40', after23: false, title: '校園 10 秒憋笑挑戰，最後一個太狠了 #shorts', creator: 'Prank Crew', titleUrl: 'https://www.youtube.com/shorts/demo004', category: '挑戰惡搞', hashtags: ['#shorts', '#挑戰', '#惡搞'], durationMinutes: 26 },
+      { id: 'w05', date: '2026-12-24', dayLabel: '週五', time: '20:10', after23: false, title: '段考物理必背公式動畫記憶法', creator: 'Study Spark 理科教室', titleUrl: 'https://www.youtube.com/watch?v=demo005', category: '學習與音樂', hashtags: ['#讀書筆記', '#物理', '#國中'], durationMinutes: 22 },
+      { id: 'w06', date: '2026-12-24', dayLabel: '週五', time: '18:30', after23: false, title: '開架唇釉 6 色黃皮實測無濾鏡', creator: 'Lip Lab 美妝筆記', titleUrl: 'https://www.youtube.com/watch?v=demo006', category: '美妝穿搭', hashtags: ['#美妝', '#唇釉試色'], durationMinutes: 20 },
+      { id: 'w07', date: '2026-12-23', dayLabel: '週四', time: '21:45', after23: false, title: '超可愛兒童卡通黏土故事合集', creator: 'Kid Clay Studio', titleUrl: 'https://www.youtube.com/watch?v=demo007', category: '兒童內容', hashtags: ['#兒童卡通', '#手作'], durationMinutes: 16 },
+      { id: 'w08', date: '2026-12-22', dayLabel: '週三', time: '23:18', after23: true, title: '深夜極限爆吃辣火雞麵 ASMR 宵夜吃播 #shorts', creator: 'Midnight Bite', titleUrl: 'https://www.youtube.com/shorts/demo008', category: '深夜高刺激影片', hashtags: ['#shorts', '#宵夜吃播', '#深夜'], durationMinutes: 14 },
+      { id: 'w09', date: '2026-12-22', dayLabel: '週三', time: '19:20', after23: false, title: '夜市百元神奇小物帶貨開箱實測', creator: '好物快開箱', titleUrl: 'https://www.youtube.com/watch?v=demo009', category: '帶貨開箱', hashtags: ['#開箱', '#帶貨', '#好物推薦'], durationMinutes: 21 },
+      { id: 'w10', date: '2026-12-21', dayLabel: '週二', time: '23:32', after23: true, title: '15 秒反轉都市傳說驚悚音效版 #shorts', creator: 'Twist Zone', titleUrl: 'https://www.youtube.com/shorts/demo010', category: '深夜高刺激影片', hashtags: ['#shorts', '#深夜高刺激', '#反轉'], durationMinutes: 22 },
+      { id: 'w11', date: '2026-12-21', dayLabel: '週二', time: '18:55', after23: false, title: '雙人默契接歌懲罰大挑戰', creator: 'Fun Duo 雙人組', titleUrl: 'https://www.youtube.com/watch?v=demo011', category: '挑戰惡搞', hashtags: ['#挑戰惡搞', '#接歌'], durationMinutes: 19 },
+      { id: 'w12', date: '2026-12-20', dayLabel: '週一', time: '23:12', after23: true, title: '快節奏電音霓虹視覺衝擊合集 #shorts', creator: 'Neon Pulse', titleUrl: 'https://www.youtube.com/shorts/demo012', category: '深夜高刺激影片', hashtags: ['#shorts', '#深夜', '#電音'], durationMinutes: 15 },
+      { id: 'w13', date: '2026-12-20', dayLabel: '週一', time: '17:45', after23: false, title: '英文單字詞根速記 5 分鐘挑戰', creator: 'Eng Bites', titleUrl: 'https://www.youtube.com/watch?v=demo013', category: '學習與音樂', hashtags: ['#英文學習', '#會考'], durationMinutes: 14 },
+      { id: 'w14', date: '2026-12-20', dayLabel: '週一', time: '16:30', after23: false, title: '早八偽素顏 5 分鐘快速底妝教學', creator: 'Daily Glow 美妝', titleUrl: 'https://www.youtube.com/watch?v=demo014', category: '美妝穿搭', hashtags: ['#美妝', '#偽素顏', '#穿搭'], durationMinutes: 17 }
     ],
     sampleFeedVideos: [
-      { id: 'f01', creator: '@shop.now.tw', title: '直播限定！99 元超狂手機殼大禮包開箱實測', category: '帶貨開箱', hashtags: ['#開箱', '#限時搶購', '#帶貨'], durationLabel: '0:48', views: '18.4 萬', accentTheme: 'amber' },
-      { id: 'f02', creator: '@momo.style', title: '韓系秋冬氛圍感妝容與百搭針織穿搭', category: '美妝穿搭', hashtags: ['#美妝', '#穿搭', '#冬季妝容'], durationLabel: '0:55', views: '12.6 萬', accentTheme: 'rose' },
-      { id: 'f03', creator: '@midnight.bite', title: '凌晨 1 點爆辣起司麵雙倍音效宵夜吃播', category: '深夜高刺激影片', hashtags: ['#宵夜吃播', '#深夜', '#高能'], durationLabel: '1:02', views: '24.1 萬', accentTheme: 'navy' },
-      { id: 'f04', creator: '@study.spark', title: '3 分鐘搞懂牛頓三大運動定律生活圖解', category: '學習與音樂', hashtags: ['#物理', '#讀書筆記', '#國中'], durationLabel: '0:58', views: '6.2 萬', accentTheme: 'teal' },
-      { id: 'f05', creator: '@prank.crew', title: '整人挑戰！假裝打翻珍奶看同學 10 秒反應', category: '挑戰惡搞', hashtags: ['#挑戰', '#惡搞', '#整人'], durationLabel: '0:36', views: '31.5 萬', accentTheme: 'plum' },
-      { id: 'f06', creator: '@kid.clay', title: '會唱歌的小恐龍睡前卡通動畫兒歌', category: '兒童內容', hashtags: ['#兒童卡通', '#兒歌', '#動畫'], durationLabel: '1:15', views: '9.8 萬', accentTheme: 'slate' },
-      { id: 'f07', creator: '@guitar.notes', title: '睡前放鬆木吉他指彈：雨聲與和弦循環', category: '學習與音樂', hashtags: ['#吉他', '#輕音樂', '#放鬆'], durationLabel: '1:20', views: '4.5 萬', accentTheme: 'teal' },
-      { id: 'f08', creator: '@unbox.daily', title: '超便宜文具組開箱，居然能抽到隱藏款？', category: '學習與音樂', hashtags: ['#開箱', '#文具', '#生活'], durationLabel: '0:42', views: '7.9 萬', accentTheme: 'amber' }
+      { id: 'f01', creator: '好物快開箱', title: '直播限定！99 元超狂手機殼大禮包開箱實測 #shorts', category: '帶貨開箱', hashtags: ['#shorts', '#開箱', '#限時搶購'], durationLabel: '0:48', views: '18.4 萬', accentTheme: 'amber' },
+      { id: 'f02', creator: 'Momo Style Daily', title: '韓系秋冬氛圍感妝容與百搭針織穿搭', category: '美妝穿搭', hashtags: ['#美妝', '#穿搭', '#冬季妝容'], durationLabel: '0:55', views: '12.6 萬', accentTheme: 'rose' },
+      { id: 'f03', creator: 'Midnight Bite', title: '凌晨 1 點爆辣起司麵雙倍音效宵夜吃播 #shorts', category: '深夜高刺激影片', hashtags: ['#shorts', '#宵夜吃播', '#深夜'], durationLabel: '1:02', views: '24.1 萬', accentTheme: 'navy' },
+      { id: 'f04', creator: 'Study Spark 理科教室', title: '3 分鐘搞懂牛頓三大運動定律生活圖解', category: '學習與音樂', hashtags: ['#物理', '#讀書筆記', '#國中'], durationLabel: '3:12', views: '6.2 萬', accentTheme: 'teal' },
+      { id: 'f05', creator: 'Prank Crew', title: '整人挑戰！假裝打翻珍奶看同學 10 秒反應 #shorts', category: '挑戰惡搞', hashtags: ['#shorts', '#挑戰', '#惡搞'], durationLabel: '0:36', views: '31.5 萬', accentTheme: 'plum' },
+      { id: 'f06', creator: 'Kid Clay Studio', title: '會唱歌的小恐龍睡前卡通動畫兒歌', category: '兒童內容', hashtags: ['#兒童卡通', '#兒歌', '#動畫'], durationLabel: '2:15', views: '9.8 萬', accentTheme: 'slate' },
+      { id: 'f07', creator: 'Guitar Notes TW', title: '睡前放鬆木吉他指彈：雨聲與和弦循環', category: '學習與音樂', hashtags: ['#吉他', '#輕音樂', '#放鬆'], durationLabel: '4:20', views: '4.5 萬', accentTheme: 'teal' },
+      { id: 'f08', creator: '開箱日常 Lab', title: '超便宜文具組開箱，居然能抽到隱藏款？ #shorts', category: '學習與音樂', hashtags: ['#shorts', '#開箱', '#文具'], durationLabel: '0:42', views: '7.9 萬', accentTheme: 'amber' }
     ]
   };
 
@@ -90,9 +93,12 @@
     lastChallengeAt: null
   };
 
+  const WEEKDAY_LABELS = ['週一', '週二', '週三', '週四', '週五', '週六', '週日'];
+
   let appData = FALLBACK_DATA;
   let state = loadState();
-  let activePage = 'analytics';
+  let dataMode = 'default'; // 'default' | 'takeout'
+  let takeoutData = null;   // parsed Google Takeout summary + records
   let currentSampleIndex = 0;
   let categoryChart = null;
   let trendChart = null;
@@ -170,13 +176,350 @@
     return `${m}:${s}`;
   }
 
+  function formatDateSlash(dateObj) {
+    const y = dateObj.getFullYear();
+    const m = String(dateObj.getMonth() + 1).padStart(2, '0');
+    const d = String(dateObj.getDate()).padStart(2, '0');
+    return `${y}/${m}/${d}`;
+  }
+
+  function formatTimeHM(dateObj) {
+    const hh = String(dateObj.getHours()).padStart(2, '0');
+    const mm = String(dateObj.getMinutes()).padStart(2, '0');
+    return `${hh}:${mm}`;
+  }
+
   function formatNowLabel() {
     const now = new Date();
     const mm = String(now.getMonth() + 1).padStart(2, '0');
     const dd = String(now.getDate()).padStart(2, '0');
-    const hh = String(now.getHours()).padStart(2, '0');
-    const min = String(now.getMinutes()).padStart(2, '0');
-    return `${mm}/${dd} ${hh}:${min}`;
+    return `${mm}/${dd} ${formatTimeHM(now)}`;
+  }
+
+  // ========================================================================
+  // Google Takeout YouTube History Parser (100% client-side)
+  // ========================================================================
+  function cleanTakeoutTitle(rawTitle) {
+    if (typeof rawTitle !== 'string') return '';
+    return rawTitle
+      .replace(/^(Watched|Viewed)\s+/i, '')
+      .replace(/^(觀看了|已觀看|看過)\s*/, '')
+      .trim();
+  }
+
+  function isRemovedOrInvalidEntry(entry, cleanedTitle) {
+    if (!cleanedTitle) return true;
+    const lower = cleanedTitle.toLowerCase();
+    if (lower.startsWith('http://') || lower.startsWith('https://')) return true;
+    const removedPhrases = [
+      'a video that has been removed',
+      'deleted video',
+      'private video',
+      '已移除的影片',
+      '已刪除的影片',
+      '私人影片',
+      '無法播放的影片'
+    ];
+    if (removedPhrases.some((p) => lower.includes(p))) return true;
+    // Skip ad entries where details indicate "From Google Ads"
+    if (Array.isArray(entry.details) && entry.details.some((d) => typeof d?.name === 'string' && d.name.toLowerCase().includes('google ads'))) {
+      return true;
+    }
+    return false;
+  }
+
+  function parseGoogleTakeout(rawJson) {
+    if (!Array.isArray(rawJson)) {
+      throw new Error('JSON 格式不符：Google Takeout 的 watch-history.json 應為紀錄陣列（[...]）。');
+    }
+
+    const parsedValid = [];
+    let skippedCount = 0;
+
+    for (let i = 0; i < rawJson.length; i += 1) {
+      const entry = rawJson[i];
+      if (!entry || typeof entry !== 'object') {
+        skippedCount += 1;
+        continue;
+      }
+
+      const cleanedTitle = cleanTakeoutTitle(entry.title);
+      if (isRemovedOrInvalidEntry(entry, cleanedTitle)) {
+        skippedCount += 1;
+        continue;
+      }
+
+      const timeVal = entry.time ? new Date(entry.time) : null;
+      if (!timeVal || Number.isNaN(timeVal.getTime())) {
+        skippedCount += 1;
+        continue;
+      }
+
+      const titleUrl = typeof entry.titleUrl === 'string' ? entry.titleUrl : '';
+      const channel = (Array.isArray(entry.subtitles) && entry.subtitles[0] && typeof entry.subtitles[0].name === 'string' && entry.subtitles[0].name.trim())
+        ? entry.subtitles[0].name.trim()
+        : '未知頻道';
+
+      const hour = timeVal.getHours();
+      const isLateNight = hour >= 23 || hour < 5; // 23:00–05:00
+      const jsDay = timeVal.getDay(); // 0=Sun..6=Sat
+      const dayIndex = jsDay === 0 ? 6 : jsDay - 1; // 0=Mon..6=Sun
+      const isWeekend = jsDay === 0 || jsDay === 6;
+
+      const lowerTitle = cleanedTitle.toLowerCase();
+      const lowerUrl = titleUrl.toLowerCase();
+      const isSuspectedShorts = lowerUrl.includes('/shorts/') || lowerTitle.includes('#shorts') || /\bshorts\b/.test(lowerTitle);
+
+      parsedValid.push({
+        id: `yt_${i}`,
+        title: cleanedTitle,
+        creator: channel,
+        titleUrl,
+        timeObj: timeVal,
+        timestampMs: timeVal.getTime(),
+        date: formatDateSlash(timeVal),
+        time: formatTimeHM(timeVal),
+        dayIndex,
+        dayLabel: WEEKDAY_LABELS[dayIndex],
+        isWeekend,
+        isLateNight,
+        isSuspectedShorts
+      });
+    }
+
+    if (parsedValid.length === 0) {
+      throw new Error('找不到有效的 YouTube 觀看紀錄（已自動跳過無標題、已移除或格式不符的項目）。');
+    }
+
+    // Sort newest first, filter to latest 90 days AND cap at latest 1,000 items
+    parsedValid.sort((a, b) => b.timestampMs - a.timestampMs);
+    const newestMs = parsedValid[0].timestampMs;
+    const cutoffMs = newestMs - TAKEOUT_DAYS_WINDOW * 24 * 60 * 60 * 1000;
+    const windowed = parsedValid.filter((r) => r.timestampMs >= cutoffMs).slice(0, TAKEOUT_MAX_RECORDS);
+
+    const oldestMs = windowed[windowed.length - 1].timestampMs;
+    const rangeLabel = `${formatDateSlash(new Date(oldestMs))} – ${formatDateSlash(new Date(newestMs))}`;
+
+    const totalCount = windowed.length;
+    const lateNightCount = windowed.filter((r) => r.isLateNight).length;
+    const shortsCount = windowed.filter((r) => r.isSuspectedShorts).length;
+    const weekdayCount = windowed.filter((r) => !r.isWeekend).length;
+    const weekendCount = windowed.filter((r) => r.isWeekend).length;
+
+    const weekdayCounts = [0, 0, 0, 0, 0, 0, 0];
+    const weekdayLateCounts = [0, 0, 0, 0, 0, 0, 0];
+    const channelMap = new Map();
+
+    windowed.forEach((r) => {
+      weekdayCounts[r.dayIndex] += 1;
+      if (r.isLateNight) weekdayLateCounts[r.dayIndex] += 1;
+      channelMap.set(r.creator, (channelMap.get(r.creator) || 0) + 1);
+    });
+
+    const topChannels = Array.from(channelMap.entries())
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 5)
+      .map(([name, count]) => ({ name, count }));
+
+    return {
+      records: windowed,
+      totalRawCount: rawJson.length,
+      totalValidCount: parsedValid.length,
+      skippedCount,
+      rangeLabel,
+      totalCount,
+      lateNightCount,
+      shortsCount,
+      weekdayCount,
+      weekendCount,
+      weekdayCounts,
+      weekdayLateCounts,
+      topChannels
+    };
+  }
+
+  function handleTakeoutFileChange(event) {
+    const file = event.target.files && event.target.files[0];
+    const errEl = document.getElementById('import-error-banner');
+    errEl.hidden = true;
+    errEl.textContent = '';
+
+    if (!file) return;
+
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const text = String(reader.result || '').replace(/^\uFEFF/, '');
+        const parsed = JSON.parse(text);
+        takeoutData = parseGoogleTakeout(parsed);
+        dataMode = 'takeout';
+        syncConnectionUI();
+        renderAnalytics();
+        renderHistoryBlacklistMatches();
+        updateReadingDynamicText();
+      } catch (err) {
+        errEl.textContent = `無法解析檔案：${err instanceof Error ? err.message : '請確認是否為 Google Takeout 匯出的 watch-history.json'}`;
+        errEl.hidden = false;
+      } finally {
+        event.target.value = '';
+      }
+    };
+    reader.onerror = () => {
+      errEl.textContent = '讀取檔案失敗，請重試一次。';
+      errEl.hidden = false;
+      event.target.value = '';
+    };
+    reader.readAsText(file, 'utf-8');
+  }
+
+  function revertToDefaultData() {
+    dataMode = 'default';
+    takeoutData = null;
+    document.getElementById('import-error-banner').hidden = true;
+    syncConnectionUI();
+    renderAnalytics();
+    renderHistoryBlacklistMatches();
+    updateReadingDynamicText();
+  }
+
+  function syncConnectionUI() {
+    const pill = document.getElementById('header-status-pill');
+    const pillIcon = document.getElementById('header-status-icon');
+    const pillText = document.getElementById('header-status-text');
+    const importBar = document.querySelector('.import-bar');
+    const importIcon = document.getElementById('import-status-icon');
+    const importTitle = document.getElementById('import-status-title');
+    const importDesc = document.getElementById('import-status-desc');
+    const importBtnLabel = document.getElementById('import-btn-label');
+    const revertBtn = document.getElementById('revert-default-btn');
+
+    if (dataMode === 'takeout' && takeoutData) {
+      pill.className = 'status-pill is-connected';
+      pillIcon.textContent = 'verified_user';
+      pillText.textContent = '已連接本機紀錄';
+      importBar.classList.add('is-loaded');
+      importIcon.textContent = 'check_circle';
+      importTitle.textContent = `已載入本機 YouTube 紀錄（${takeoutData.totalCount} 筆）`;
+      importDesc.textContent = `範圍：最近 90 天內（最多 1,000 筆）· 已略過 ${takeoutData.skippedCount} 筆無效／已移除項目。`;
+      importBtnLabel.textContent = '重新匯入 (.json)';
+      revertBtn.hidden = false;
+    } else {
+      pill.className = 'status-pill is-idle';
+      pillIcon.textContent = 'cloud_off';
+      pillText.textContent = '未匯入';
+      importBar.classList.remove('is-loaded');
+      importIcon.textContent = 'folder_open';
+      importTitle.textContent = '尚未匯入本機紀錄';
+      importDesc.innerHTML = '支援 Google Takeout 的 <code>watch-history.json</code>，資料僅於瀏覽器本機解析。';
+      importBtnLabel.textContent = '匯入 YouTube 紀錄 (.json)';
+      revertBtn.hidden = true;
+    }
+  }
+
+  // ========================================================================
+  // Shared Blacklist Matching Engine
+  // ========================================================================
+  function detectCategoryFromText(text) {
+    const lower = text.toLowerCase();
+    for (const cat of FILTER_CATEGORIES) {
+      if (cat.keywords.some((kw) => lower.includes(kw.toLowerCase()))) {
+        return cat.id;
+      }
+    }
+    return '學習與音樂';
+  }
+
+  function evaluateFeedVideo(video) {
+    const combinedText = `${video.title || ''} ${video.tagsText || ''}`.toLowerCase();
+    const resolvedCategory = (!video.selectedCategory || video.selectedCategory === 'AUTO')
+      ? detectCategoryFromText(combinedText)
+      : video.selectedCategory;
+
+    const matchedRules = [];
+
+    // 1. Check blacklisted category
+    if (state.blacklistedCategories.includes(resolvedCategory)) {
+      matchedRules.push(resolvedCategory);
+    } else if (!video.selectedCategory || video.selectedCategory === 'AUTO') {
+      FILTER_CATEGORIES.forEach((cat) => {
+        if (state.blacklistedCategories.includes(cat.id) &&
+            cat.keywords.some((kw) => combinedText.includes(kw.toLowerCase())) &&
+            !matchedRules.includes(cat.id)) {
+          matchedRules.push(cat.id);
+        }
+      });
+    }
+
+    // 2. Check custom keywords (match "#開箱" or bare "開箱")
+    state.customKeywords.forEach((kw) => {
+      const normalized = kw.trim().toLowerCase();
+      if (!normalized) return;
+      const bare = normalized.replace(/^#/, '');
+      if (combinedText.includes(normalized) || (bare.length > 0 && combinedText.includes(bare))) {
+        if (!matchedRules.includes(kw)) {
+          matchedRules.push(kw);
+        }
+      }
+    });
+
+    return {
+      allowed: matchedRules.length === 0,
+      matchedRules,
+      resolvedCategory
+    };
+  }
+
+  function getActiveRecordsForMatching() {
+    if (dataMode === 'takeout' && takeoutData) {
+      return takeoutData.records.map((r) => ({
+        title: r.title,
+        creator: r.creator,
+        timeLabel: `${r.date} ${r.time}`,
+        isLateNight: r.isLateNight,
+        isSuspectedShorts: r.isSuspectedShorts,
+        tagsText: `${r.creator} ${r.titleUrl}`,
+        selectedCategory: 'AUTO'
+      }));
+    }
+    return (appData.watchHistory || []).map((r) => ({
+      title: r.title,
+      creator: r.creator,
+      timeLabel: `${r.dayLabel} ${r.time}`,
+      isLateNight: Boolean(r.after23),
+      isSuspectedShorts: (r.titleUrl || '').toLowerCase().includes('/shorts/') || (r.title || '').toLowerCase().includes('#shorts'),
+      tagsText: `${(r.hashtags || []).join(' ')} ${r.creator || ''}`,
+      selectedCategory: r.category || 'AUTO'
+    }));
+  }
+
+  function computeRecordBlacklistMatches() {
+    const records = getActiveRecordsForMatching();
+    const matched = [];
+    const ruleCounts = new Map();
+
+    records.forEach((rec) => {
+      const verdict = evaluateFeedVideo({
+        title: rec.title,
+        tagsText: rec.tagsText,
+        selectedCategory: rec.selectedCategory
+      });
+      if (!verdict.allowed) {
+        matched.push({
+          ...rec,
+          matchedRules: verdict.matchedRules
+        });
+        verdict.matchedRules.forEach((rule) => {
+          ruleCounts.set(rule, (ruleCounts.get(rule) || 0) + 1);
+        });
+      }
+    });
+
+    return {
+      totalRecords: records.length,
+      matchedCount: matched.length,
+      matched,
+      ruleBreakdown: Array.from(ruleCounts.entries()).sort((a, b) => b[1] - a[1])
+    };
   }
 
   // ========================================================================
@@ -191,7 +534,6 @@
         appData = json;
       }
     } catch (_err) {
-      // Gracefully keep FALLBACK_DATA when opened via file:// or offline
       appData = FALLBACK_DATA;
     }
   }
@@ -200,7 +542,6 @@
   // Navigation
   // ========================================================================
   function switchPage(pageId) {
-    activePage = pageId;
     const views = {
       analytics: document.getElementById('page-analytics'),
       filter: document.getElementById('page-filter'),
@@ -225,102 +566,198 @@
       renderAnalytics();
       if (categoryChart) categoryChart.resize();
       if (trendChart) trendChart.resize();
+    } else if (pageId === 'filter') {
+      renderHistoryBlacklistMatches();
     } else if (pageId === 'reading') {
       updateReadingDynamicText();
     }
   }
 
   // ========================================================================
-  // Page 1: Analytics & Chart.js
+  // Page 1: Analytics (Honest Dual-Mode Rendering)
   // ========================================================================
   function renderAnalytics() {
+    if (dataMode === 'takeout' && takeoutData) {
+      renderAnalyticsTakeout();
+    } else {
+      renderAnalyticsDefault();
+    }
+  }
+
+  function renderAnalyticsDefault() {
     const meta = appData.meta;
     const weekdayLogs = appData.dailyLogs.filter((d) => !d.isWeekend);
     const overLimitWeekdays = weekdayLogs.filter((d) => d.totalMinutes > state.dailyLimitMinutes).length;
 
     document.getElementById('analytics-week-range').textContent = meta.weekRange;
-    document.getElementById('kpi-weekday-avg').textContent = String(meta.weekdayAvgMinutes);
-    document.getElementById('kpi-weekend-avg').textContent = String(meta.weekendAvgMinutes);
-    document.getElementById('kpi-weekend-diff').textContent = `比平日多 +${meta.weekendDiffMinutes} 分鐘`;
-    document.getElementById('kpi-late-night').textContent = String(meta.totalLateNightMinutes);
-    document.getElementById('kpi-late-nights-note').textContent = `集中於 ${meta.lateNightNightsCount} 個平日深夜`;
-    document.getElementById('kpi-daily-limit').textContent = String(state.dailyLimitMinutes);
-    document.getElementById('kpi-limit-status').textContent =
+    document.getElementById('analytics-source-label').textContent = '預設範例資料（未匯入本機紀錄）';
+
+    // KPIs (minutes — baseline research profile)
+    document.getElementById('kpi-1-label').textContent = '平日平均';
+    document.getElementById('kpi-1-value').textContent = String(meta.weekdayAvgMinutes);
+    document.getElementById('kpi-1-unit').textContent = '分鐘/日';
+    document.getElementById('kpi-1-note').textContent = '週一至週五合計 340 分';
+
+    document.getElementById('kpi-2-label').textContent = '週末平均';
+    document.getElementById('kpi-2-wrap').className = 'kpi-value accent-amber';
+    document.getElementById('kpi-2-value').textContent = String(meta.weekendAvgMinutes);
+    document.getElementById('kpi-2-unit').textContent = '分鐘/日';
+    document.getElementById('kpi-2-note').className = 'kpi-note up-warn';
+    document.getElementById('kpi-2-note').textContent = `比平日多 +${meta.weekendDiffMinutes} 分鐘`;
+
+    document.getElementById('kpi-3-label').textContent = '23:00 後觀看';
+    document.getElementById('kpi-3-value').textContent = String(meta.totalLateNightMinutes);
+    document.getElementById('kpi-3-unit').textContent = '分鐘/週';
+    document.getElementById('kpi-3-note').textContent = `集中於 ${meta.lateNightNightsCount} 個平日深夜`;
+
+    document.getElementById('kpi-4-label').textContent = '目前每日上限';
+    document.getElementById('kpi-4-value').textContent = String(state.dailyLimitMinutes);
+    document.getElementById('kpi-4-unit').textContent = '分鐘/日';
+    document.getElementById('kpi-4-note').textContent =
       overLimitWeekdays === 0 ? '平日 5 天皆在上限內' : `平日有 ${overLimitWeekdays} 天超過上限`;
 
-    document.getElementById('risk-threshold-text').textContent = state.bedtime;
-    document.getElementById('risk-late-minutes').textContent = String(meta.totalLateNightMinutes);
-    document.getElementById('analytics-total-badge').textContent = `${meta.totalWeeklyMinutes} 分`;
-    document.getElementById('analytics-streak-inline').textContent = String(state.streakDays);
+    // Risk Banner
+    document.getElementById('risk-banner-text').innerHTML =
+      `研究指出，睡前 1 小時接觸高節奏短影音與螢幕藍光，會抑制褪黑激素並平均造成 <strong>58 分鐘</strong>入睡延遲風險。預設資料顯示 <span id="risk-threshold-text" class="mono">${escapeHtml(state.bedtime)}</span> 後共觀看 <strong id="risk-late-value">${meta.totalLateNightMinutes} 分鐘</strong>，建議提早開啟睡前護盾。`;
 
-    const blockedCount = state.blacklistedCategories.length;
-    document.getElementById('category-chart-note').textContent =
-      blockedCount > 0
-        ? `目前有 ${blockedCount} 個類別已設為黑名單（長條圖以「已過濾」標示），可在「過濾」頁調整。`
-        : '目前尚未開啟任何類別黑名單，可至「過濾」頁勾選想攔截的內容。';
+    // Dynamic Progress Bars
+    document.getElementById('progress-card-title').textContent = '本週自主上限與過濾進度';
+    document.getElementById('progress-card-subtitle').textContent = '隨每日上限與黑名單開關即時動態計算';
 
-    renderAnalyticsProgress();
-    renderWatchHistoryList();
-    renderCharts();
-  }
-
-  function renderAnalyticsProgress() {
-    const meta = appData.meta;
     const limit = Math.max(1, state.dailyLimitMinutes);
     const totalWeekly = Math.max(1, meta.totalWeeklyMinutes);
-
-    // 1. Weekday avg vs daily limit
     const weekdayPct = Math.round((meta.weekdayAvgMinutes / limit) * 100);
-    const weekdayTone = weekdayPct > 100 ? 'is-red' : 'is-teal';
-    const weekdayPctEl = document.getElementById('progress-weekday-pct');
-    const weekdayBarEl = document.getElementById('progress-weekday-bar');
-    weekdayPctEl.textContent = `${weekdayPct}%`;
-    weekdayPctEl.className = `progress-pct mono ${weekdayTone === 'is-red' ? 'is-red' : ''}`;
-    weekdayBarEl.style.width = `${Math.min(100, weekdayPct)}%`;
-    weekdayBarEl.className = `progress-fill ${weekdayTone}`;
-    document.getElementById('progress-weekday-detail').textContent =
-      `平日平均 ${meta.weekdayAvgMinutes} 分 / 每日上限 ${limit} 分${weekdayPct > 100 ? '（已超過上限）' : '（在自主範圍內）'}`;
-
-    // 2. Weekend avg vs daily limit
     const weekendPct = Math.round((meta.weekendAvgMinutes / limit) * 100);
-    const weekendTone = weekendPct > 100 ? 'is-red' : 'is-amber';
-    const weekendPctEl = document.getElementById('progress-weekend-pct');
-    const weekendBarEl = document.getElementById('progress-weekend-bar');
-    weekendPctEl.textContent = `${weekendPct}%`;
-    weekendPctEl.className = `progress-pct mono ${weekendTone}`;
-    weekendBarEl.style.width = `${Math.min(100, weekendPct)}%`;
-    weekendBarEl.className = `progress-fill ${weekendTone}`;
-    document.getElementById('progress-weekend-detail').textContent =
-      `週末平均 ${meta.weekendAvgMinutes} 分 / 每日上限 ${limit} 分${weekendPct > 100 ? `（超出 ${meta.weekendAvgMinutes - limit} 分）` : '（在自主範圍內）'}`;
-
-    // 3. Filterable blocked minutes share
     const blockedMinutes = appData.categorySummary
       .filter((c) => state.blacklistedCategories.includes(c.category))
       .reduce((sum, c) => sum + c.minutes, 0);
     const filterPct = Math.round((blockedMinutes / totalWeekly) * 100);
-    const filterPctEl = document.getElementById('progress-filter-pct');
-    const filterBarEl = document.getElementById('progress-filter-bar');
-    filterPctEl.textContent = `${filterPct}%`;
-    filterPctEl.className = 'progress-pct mono';
-    filterBarEl.style.width = `${Math.min(100, filterPct)}%`;
-    filterBarEl.className = 'progress-fill is-teal';
-    document.getElementById('progress-filter-detail').textContent =
-      `目前黑名單可攔截 ${blockedMinutes} 分 / 本週總時長 ${totalWeekly} 分（已選 ${state.blacklistedCategories.length} 類）`;
+
+    setProgressRow(1, '平日平均佔每日上限', weekdayPct, weekdayPct > 100 ? 'is-red' : 'is-teal',
+      `平日平均 ${meta.weekdayAvgMinutes} 分 / 每日上限 ${limit} 分${weekdayPct > 100 ? '（已超過上限）' : '（在自主範圍內）'}`);
+    setProgressRow(2, '週末平均佔每日上限', weekendPct, weekendPct > 100 ? 'is-red' : 'is-amber',
+      `週末平均 ${meta.weekendAvgMinutes} 分 / 每日上限 ${limit} 分${weekendPct > 100 ? `（超出 ${meta.weekendAvgMinutes - limit} 分）` : '（在自主範圍內）'}`);
+    setProgressRow(3, '已啟用黑名單可攔截時長', filterPct, 'is-teal',
+      `目前黑名單可攔截 ${blockedMinutes} 分 / 本週總時長 ${totalWeekly} 分（已選 ${state.blacklistedCategories.length} 類）`);
+
+    // Charts Metadata
+    document.getElementById('chart-1-title').textContent = '觀看類別分佈';
+    document.getElementById('chart-1-subtitle').textContent = '單位：分鐘（磚紅色標示已加入黑名單類別）';
+    document.getElementById('analytics-total-badge').textContent = `${meta.totalWeeklyMinutes} 分`;
+    document.getElementById('category-chart-note').textContent =
+      state.blacklistedCategories.length > 0
+        ? `目前有 ${state.blacklistedCategories.length} 個類別已設為黑名單（長條圖以「已過濾」標示），可在「過濾」頁調整。`
+        : '目前尚未開啟任何類別黑名單，可至「過濾」頁勾選想攔截的內容。';
+
+    document.getElementById('chart-2-title').textContent = '每日觀看趨勢與深夜時長';
+    document.getElementById('chart-2-subtitle').textContent = '對比每日總時長、23:00 後觀看與自主上限';
+    document.getElementById('trend-chart-note').innerHTML =
+      `週四起連續 <strong id="analytics-streak-inline">${state.streakDays}</strong> 天達成睡前護盾挑戰，深夜觀看歸零。`;
+
+    document.getElementById('history-card-title').textContent = '近期觀看紀錄';
+    document.getElementById('history-card-subtitle').textContent = '預設範例資料（顯示最新 8 筆）';
+
+    renderWatchHistoryDefault();
+    renderChartsDefault();
   }
 
-  function renderWatchHistoryList() {
+  function renderAnalyticsTakeout() {
+    const td = takeoutData;
+    const matchStats = computeRecordBlacklistMatches();
+    const total = Math.max(1, td.totalCount);
+    const latePct = Math.round((td.lateNightCount / total) * 100);
+    const shortsPct = Math.round((td.shortsCount / total) * 100);
+    const hitPct = Math.round((matchStats.matchedCount / total) * 100);
+
+    document.getElementById('analytics-week-range').textContent = td.rangeLabel;
+    document.getElementById('analytics-source-label').textContent = '本機 YouTube 紀錄（以支數誠實統計，不含觀看秒數）';
+
+    // KPIs (honest counts — no fabricated minutes)
+    document.getElementById('kpi-1-label').textContent = '觀看支數';
+    document.getElementById('kpi-1-value').textContent = String(td.totalCount);
+    document.getElementById('kpi-1-unit').textContent = '支';
+    document.getElementById('kpi-1-note').textContent = `含疑似 Shorts ${td.shortsCount} 支（關鍵字粗略識別）`;
+
+    document.getElementById('kpi-2-label').textContent = '平日 vs 週末';
+    document.getElementById('kpi-2-wrap').className = 'kpi-value accent-amber';
+    document.getElementById('kpi-2-value').textContent = `${td.weekdayCount}/${td.weekendCount}`;
+    document.getElementById('kpi-2-unit').textContent = '支';
+    document.getElementById('kpi-2-note').className = 'kpi-note';
+    document.getElementById('kpi-2-note').textContent = `平日 ${td.weekdayCount} 支 · 週末 ${td.weekendCount} 支`;
+
+    document.getElementById('kpi-3-label').textContent = '23:00–05:00 活躍';
+    document.getElementById('kpi-3-value').textContent = String(td.lateNightCount);
+    document.getElementById('kpi-3-unit').textContent = '支';
+    document.getElementById('kpi-3-note').textContent = `佔近期觀看 ${latePct}%`;
+
+    document.getElementById('kpi-4-label').textContent = '命中黑名單';
+    document.getElementById('kpi-4-value').textContent = String(matchStats.matchedCount);
+    document.getElementById('kpi-4-unit').textContent = '支';
+    document.getElementById('kpi-4-note').textContent = `佔近期觀看 ${hitPct}%（可至過濾頁檢視）`;
+
+    // Risk Banner
+    document.getElementById('risk-banner-text').innerHTML =
+      `研究指出，睡前 1 小時接觸高節奏短影音與螢幕藍光，會平均造成 <strong>58 分鐘</strong>入睡延遲風險。你的本機紀錄在 <strong>23:00–05:00</strong> 共有 <strong>${td.lateNightCount} 支</strong>活躍紀錄（因 Takeout 不含觀看秒數，僅統計支數）。`;
+
+    // Dynamic Progress Bars
+    document.getElementById('progress-card-title').textContent = '本機紀錄結構佔比';
+    document.getElementById('progress-card-subtitle').textContent = '依 Google Takeout 原始時間戳與標題關鍵字計算';
+
+    setProgressRow(1, '深夜 23:00–05:00 活躍佔比', latePct, latePct >= 20 ? 'is-red' : 'is-amber',
+      `${td.lateNightCount} 支 / ${td.totalCount} 支（Takeout 不含觀看時長）`);
+    setProgressRow(2, '疑似 Shorts 影片佔比', shortsPct, 'is-amber',
+      `${td.shortsCount} 支 / ${td.totalCount} 支（依 #shorts / /shorts/ 粗略標記）`);
+    setProgressRow(3, '命中黑名單關鍵字佔比', hitPct, hitPct >= 30 ? 'is-red' : 'is-teal',
+      `${matchStats.matchedCount} 支 / ${td.totalCount} 支（依目前 ${state.blacklistedCategories.length} 類與 ${state.customKeywords.length} 個關鍵字）`);
+
+    // Charts Metadata
+    document.getElementById('chart-1-title').textContent = '常看頻道 Top 5';
+    document.getElementById('chart-1-subtitle').textContent = '單位：支（依最近 90 天內最多 1,000 筆統計）';
+    document.getElementById('analytics-total-badge').textContent = `${td.totalCount} 支`;
+    document.getElementById('category-chart-note').textContent =
+      td.topChannels.length > 0
+        ? `最常觀看頻道為「${td.topChannels[0].name}」（${td.topChannels[0].count} 支）。`
+        : '無頻道資訊。';
+
+    document.getElementById('chart-2-title').textContent = '星期分布：總支數 vs 深夜活躍';
+    document.getElementById('chart-2-subtitle').textContent = '對比週一至週日的觀看支數與 23:00–05:00 活躍支數';
+    document.getElementById('trend-chart-note').textContent =
+      'Google Takeout 僅記錄點擊時間與影片標題，不包含實際停留秒數，故以「支數」誠實呈現。';
+
+    document.getElementById('history-card-title').textContent = '最新匯入紀錄';
+    document.getElementById('history-card-subtitle').textContent = `已解析 ${td.totalCount} 筆有效紀錄（顯示最新 8 筆）`;
+
+    renderWatchHistoryTakeout();
+    renderChartsTakeout();
+  }
+
+  function setProgressRow(idx, label, pct, toneClass, detail) {
+    document.getElementById(`progress-${idx}-label`).textContent = label;
+    const pctEl = document.getElementById(`progress-${idx}-pct`);
+    const barEl = document.getElementById(`progress-${idx}-bar`);
+    pctEl.textContent = `${pct}%`;
+    pctEl.className = `progress-pct mono ${toneClass === 'is-red' ? 'is-red' : toneClass === 'is-amber' ? 'is-amber' : ''}`;
+    barEl.style.width = `${Math.min(100, Math.max(0, pct))}%`;
+    barEl.className = `progress-fill ${toneClass}`;
+    document.getElementById(`progress-${idx}-detail`).textContent = detail;
+  }
+
+  function renderWatchHistoryDefault() {
     const listEl = document.getElementById('watch-history-list');
     if (!listEl) return;
     const items = (appData.watchHistory || []).slice(0, 8);
     listEl.innerHTML = items.map((item) => {
       const isBlocked = state.blacklistedCategories.includes(item.category);
+      const isShorts = (item.titleUrl || '').toLowerCase().includes('/shorts/') || (item.title || '').toLowerCase().includes('#shorts');
       return `
         <li class="history-item">
           <div class="history-main">
             <span class="history-title">${escapeHtml(item.title)}</span>
             <div class="history-meta">
               <span class="mono">${escapeHtml(item.dayLabel)} ${escapeHtml(item.time)}</span>
-              <span class="badge ${isBlocked ? 'red' : 'muted'}">${escapeHtml(item.category)}${isBlocked ? ' · 已封鎖' : ''}</span>
+              <span>${escapeHtml(item.creator || '')}</span>
+              <span class="badge ${isBlocked ? 'red' : 'muted'}">${escapeHtml(item.category)}${isBlocked ? ' · 已過濾' : ''}</span>
+              ${isShorts ? '<span class="badge amber">疑似 Shorts</span>' : ''}
               ${item.after23 ? '<span class="badge red">23:00 後</span>' : ''}
             </div>
           </div>
@@ -330,16 +767,53 @@
     }).join('');
   }
 
-  function renderCharts() {
-    if (typeof Chart === 'undefined') {
-      return;
-    }
+  function renderWatchHistoryTakeout() {
+    const listEl = document.getElementById('watch-history-list');
+    if (!listEl || !takeoutData) return;
+    const items = takeoutData.records.slice(0, 8);
+    listEl.innerHTML = items.map((item) => {
+      const verdict = evaluateFeedVideo({
+        title: item.title,
+        tagsText: `${item.creator} ${item.titleUrl}`,
+        selectedCategory: 'AUTO'
+      });
+      return `
+        <li class="history-item">
+          <div class="history-main">
+            <span class="history-title">${escapeHtml(item.title)}</span>
+            <div class="history-meta">
+              <span class="mono">${escapeHtml(item.date)} ${escapeHtml(item.time)}</span>
+              <span class="badge navy">${escapeHtml(item.creator)}</span>
+              ${item.isSuspectedShorts ? '<span class="badge amber">疑似 Shorts</span>' : ''}
+              ${item.isLateNight ? '<span class="badge red">23:00–05:00</span>' : ''}
+              ${!verdict.allowed ? `<span class="badge red">命中：${escapeHtml(verdict.matchedRules[0])}</span>` : ''}
+            </div>
+          </div>
+          <span class="history-dur">1 支</span>
+        </li>
+      `;
+    }).join('');
+  }
 
-    // Chart 1: Category Distribution Bar Chart
+  function destroyCharts() {
+    if (categoryChart) {
+      categoryChart.destroy();
+      categoryChart = null;
+    }
+    if (trendChart) {
+      trendChart.destroy();
+      trendChart = null;
+    }
+  }
+
+  function renderChartsDefault() {
+    if (typeof Chart === 'undefined') return;
+    destroyCharts();
+
     const catCtx = document.getElementById('category-chart');
     if (catCtx) {
-      const labels = appData.categorySummary.map((c) =>
-        state.blacklistedCategories.includes(c.category) ? `${c.category}\n(已過濾)` : c.category
+      const tooltipLabels = appData.categorySummary.map((c) =>
+        state.blacklistedCategories.includes(c.category) ? `${c.category}（已過濾）` : c.category
       );
       const displayLabels = appData.categorySummary.map((c) =>
         state.blacklistedCategories.includes(c.category) ? [c.category, '已過濾'] : c.category
@@ -356,171 +830,235 @@
         return '#1D3557';
       });
 
-      if (categoryChart) {
-        categoryChart.data.labels = displayLabels;
-        categoryChart.data.datasets[0].data = values;
-        categoryChart.data.datasets[0].backgroundColor = bgColors;
-        categoryChart.data.datasets[0].borderColor = borderColors;
-        categoryChart.update();
-      } else {
-        categoryChart = new Chart(catCtx, {
-          type: 'bar',
-          data: {
-            labels: displayLabels,
-            datasets: [
-              {
-                label: '觀看分鐘數',
-                data: values,
-                backgroundColor: bgColors,
-                borderColor: borderColors,
-                borderWidth: 1,
-                borderRadius: 6,
-                maxBarThickness: 38
-              }
-            ]
-          },
-          options: {
-            responsive: true,
-            maintainAspectRatio: false,
-            plugins: {
-              legend: { display: false },
-              tooltip: {
-                callbacks: {
-                  title: (items) => {
-                    const idx = items[0]?.dataIndex ?? 0;
-                    return labels[idx].replace('\n', ' ');
-                  },
-                  label: (ctx) => ` ${ctx.parsed.y} 分鐘`
-                }
-              }
-            },
-            scales: {
-              x: {
-                grid: { display: false },
-                ticks: {
-                  color: '#475559',
-                  font: { family: '"Noto Sans TC", sans-serif', size: 11, weight: '500' }
-                }
-              },
-              y: {
-                beginAtZero: true,
-                suggestedMax: 160,
-                grid: { color: '#EAEFF2' },
-                ticks: {
-                  color: '#475559',
-                  font: { family: '"Spline Sans Mono", monospace', size: 11 },
-                  callback: (v) => `${v}m`
-                }
+      categoryChart = new Chart(catCtx, {
+        type: 'bar',
+        data: {
+          labels: displayLabels,
+          datasets: [{
+            label: '觀看分鐘數',
+            data: values,
+            backgroundColor: bgColors,
+            borderColor: borderColors,
+            borderWidth: 1,
+            borderRadius: 6,
+            maxBarThickness: 38
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              callbacks: {
+                title: (items) => tooltipLabels[items[0]?.dataIndex ?? 0],
+                label: (ctx) => ` ${ctx.parsed.y} 分鐘`
               }
             }
+          },
+          scales: {
+            x: {
+              grid: { display: false },
+              ticks: { color: '#475559', font: { family: '"Noto Sans TC", sans-serif', size: 11, weight: '500' } }
+            },
+            y: {
+              beginAtZero: true,
+              suggestedMax: 160,
+              grid: { color: '#EAEFF2' },
+              ticks: { color: '#475559', font: { family: '"Spline Sans Mono", monospace', size: 11 }, callback: (v) => `${v}m` }
+            }
           }
-        });
-      }
+        }
+      });
     }
 
-    // Chart 2: Daily Trend Line Chart
     const trendCtx = document.getElementById('trend-chart');
     if (trendCtx) {
-      const days = appData.dailyLogs.map((d) => d.dayLabel);
-      const totals = appData.dailyLogs.map((d) => d.totalMinutes);
-      const lateNights = appData.dailyLogs.map((d) => d.lateNightMinutes);
-      const limitLine = appData.dailyLogs.map(() => state.dailyLimitMinutes);
-
-      if (trendChart) {
-        trendChart.data.labels = days;
-        trendChart.data.datasets[0].data = totals;
-        trendChart.data.datasets[1].data = lateNights;
-        trendChart.data.datasets[2].data = limitLine;
-        trendChart.data.datasets[2].label = `每日上限 (${state.dailyLimitMinutes}分)`;
-        trendChart.options.scales.y.suggestedMax = Math.max(130, state.dailyLimitMinutes + 15);
-        trendChart.update();
-      } else {
-        trendChart = new Chart(trendCtx, {
-          type: 'line',
-          data: {
-            labels: days,
-            datasets: [
-              {
-                label: '每日總時長',
-                data: totals,
-                borderColor: '#1E7F7F',
-                backgroundColor: 'rgba(30, 127, 127, 0.12)',
-                fill: true,
-                tension: 0.32,
-                pointRadius: 4,
-                pointBackgroundColor: '#1E7F7F',
-                borderWidth: 2.5
-              },
-              {
-                label: '23:00 後觀看',
-                data: lateNights,
-                borderColor: '#C04A4A',
-                backgroundColor: 'rgba(192, 74, 74, 0.12)',
-                fill: false,
-                tension: 0.25,
-                pointRadius: 4,
-                pointBackgroundColor: '#C04A4A',
-                borderWidth: 2
-              },
-              {
-                label: `每日上限 (${state.dailyLimitMinutes}分)`,
-                data: limitLine,
-                borderColor: '#D99B38',
-                borderDash: [6, 4],
-                borderWidth: 2,
-                pointRadius: 0,
-                fill: false
-              }
-            ]
-          },
-          options: {
-            responsive: true,
-            maintainAspectRatio: false,
-            interaction: { mode: 'index', intersect: false },
-            plugins: {
-              legend: {
-                position: 'bottom',
-                labels: {
-                  usePointStyle: true,
-                  boxWidth: 8,
-                  padding: 12,
-                  color: '#475559',
-                  font: { family: '"Noto Sans TC", sans-serif', size: 11, weight: '500' }
-                }
-              },
-              tooltip: {
-                callbacks: {
-                  label: (ctx) => ` ${ctx.dataset.label}：${ctx.parsed.y} 分鐘`
-                }
+      trendChart = new Chart(trendCtx, {
+        type: 'line',
+        data: {
+          labels: appData.dailyLogs.map((d) => d.dayLabel),
+          datasets: [
+            {
+              label: '每日總時長',
+              data: appData.dailyLogs.map((d) => d.totalMinutes),
+              borderColor: '#1E7F7F',
+              backgroundColor: 'rgba(30, 127, 127, 0.12)',
+              fill: true,
+              tension: 0.32,
+              pointRadius: 4,
+              pointBackgroundColor: '#1E7F7F',
+              borderWidth: 2.5
+            },
+            {
+              label: '23:00 後觀看',
+              data: appData.dailyLogs.map((d) => d.lateNightMinutes),
+              borderColor: '#C04A4A',
+              backgroundColor: 'rgba(192, 74, 74, 0.12)',
+              fill: false,
+              tension: 0.25,
+              pointRadius: 4,
+              pointBackgroundColor: '#C04A4A',
+              borderWidth: 2
+            },
+            {
+              label: `每日上限 (${state.dailyLimitMinutes}分)`,
+              data: appData.dailyLogs.map(() => state.dailyLimitMinutes),
+              borderColor: '#D99B38',
+              borderDash: [6, 4],
+              borderWidth: 2,
+              pointRadius: 0,
+              fill: false
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          interaction: { mode: 'index', intersect: false },
+          plugins: {
+            legend: {
+              position: 'bottom',
+              labels: {
+                usePointStyle: true,
+                boxWidth: 8,
+                padding: 12,
+                color: '#475559',
+                font: { family: '"Noto Sans TC", sans-serif', size: 11, weight: '500' }
               }
             },
-            scales: {
-              x: {
-                grid: { display: false },
-                ticks: {
-                  color: '#475559',
-                  font: { family: '"Noto Sans TC", sans-serif', size: 11, weight: '500' }
-                }
-              },
-              y: {
-                beginAtZero: true,
-                suggestedMax: Math.max(130, state.dailyLimitMinutes + 15),
-                grid: { color: '#EAEFF2' },
-                ticks: {
-                  color: '#475559',
-                  font: { family: '"Spline Sans Mono", monospace', size: 11 },
-                  callback: (v) => `${v}m`
-                }
-              }
+            tooltip: { callbacks: { label: (ctx) => ` ${ctx.dataset.label}：${ctx.parsed.y} 分鐘` } }
+          },
+          scales: {
+            x: {
+              grid: { display: false },
+              ticks: { color: '#475559', font: { family: '"Noto Sans TC", sans-serif', size: 11, weight: '500' } }
+            },
+            y: {
+              beginAtZero: true,
+              suggestedMax: Math.max(130, state.dailyLimitMinutes + 15),
+              grid: { color: '#EAEFF2' },
+              ticks: { color: '#475559', font: { family: '"Spline Sans Mono", monospace', size: 11 }, callback: (v) => `${v}m` }
             }
           }
-        });
-      }
+        }
+      });
+    }
+  }
+
+  function renderChartsTakeout() {
+    if (typeof Chart === 'undefined' || !takeoutData) return;
+    destroyCharts();
+
+    const catCtx = document.getElementById('category-chart');
+    if (catCtx) {
+      const channels = takeoutData.topChannels;
+      const shortLabels = channels.map((c) => (c.name.length > 8 ? `${c.name.slice(0, 8)}…` : c.name));
+      categoryChart = new Chart(catCtx, {
+        type: 'bar',
+        data: {
+          labels: shortLabels,
+          datasets: [{
+            label: '觀看支數',
+            data: channels.map((c) => c.count),
+            backgroundColor: ['#1D3557', '#1E7F7F', '#D99B38', '#4A7C7D', '#6E7979'],
+            borderRadius: 6,
+            maxBarThickness: 40
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              callbacks: {
+                title: (items) => channels[items[0]?.dataIndex ?? 0]?.name || '',
+                label: (ctx) => ` ${ctx.parsed.y} 支`
+              }
+            }
+          },
+          scales: {
+            x: {
+              grid: { display: false },
+              ticks: { color: '#475559', font: { family: '"Noto Sans TC", sans-serif', size: 11, weight: '500' } }
+            },
+            y: {
+              beginAtZero: true,
+              grid: { color: '#EAEFF2' },
+              ticks: { color: '#475559', precision: 0, font: { family: '"Spline Sans Mono", monospace', size: 11 }, callback: (v) => `${v}支` }
+            }
+          }
+        }
+      });
+    }
+
+    const trendCtx = document.getElementById('trend-chart');
+    if (trendCtx) {
+      trendChart = new Chart(trendCtx, {
+        type: 'line',
+        data: {
+          labels: WEEKDAY_LABELS,
+          datasets: [
+            {
+              label: '總觀看支數',
+              data: takeoutData.weekdayCounts,
+              borderColor: '#1E7F7F',
+              backgroundColor: 'rgba(30, 127, 127, 0.12)',
+              fill: true,
+              tension: 0.3,
+              pointRadius: 4,
+              pointBackgroundColor: '#1E7F7F',
+              borderWidth: 2.5
+            },
+            {
+              label: '23:00–05:00 活躍支數',
+              data: takeoutData.weekdayLateCounts,
+              borderColor: '#C04A4A',
+              backgroundColor: 'rgba(192, 74, 74, 0.1)',
+              fill: false,
+              tension: 0.25,
+              pointRadius: 4,
+              pointBackgroundColor: '#C04A4A',
+              borderWidth: 2
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          interaction: { mode: 'index', intersect: false },
+          plugins: {
+            legend: {
+              position: 'bottom',
+              labels: {
+                usePointStyle: true,
+                boxWidth: 8,
+                padding: 12,
+                color: '#475559',
+                font: { family: '"Noto Sans TC", sans-serif', size: 11, weight: '500' }
+              }
+            },
+            tooltip: { callbacks: { label: (ctx) => ` ${ctx.dataset.label}：${ctx.parsed.y} 支` } }
+          },
+          scales: {
+            x: {
+              grid: { display: false },
+              ticks: { color: '#475559', font: { family: '"Noto Sans TC", sans-serif', size: 11, weight: '500' } }
+            },
+            y: {
+              beginAtZero: true,
+              grid: { color: '#EAEFF2' },
+              ticks: { color: '#475559', precision: 0, font: { family: '"Spline Sans Mono", monospace', size: 11 }, callback: (v) => `${v}支` }
+            }
+          }
+        }
+      });
     }
   }
 
   // ========================================================================
-  // Page 2: Content Blacklist & Simulated Feed Tester
+  // Page 2: Content Blacklist, Real Record Match & Tester
   // ========================================================================
   function renderCategoryChips() {
     const container = document.getElementById('category-chips');
@@ -550,8 +1088,9 @@
         }
         saveState();
         renderCategoryChips();
+        renderHistoryBlacklistMatches();
         evaluateCurrentFeedInput();
-        renderCharts();
+        renderAnalytics();
         updateReadingDynamicText();
       });
     });
@@ -585,7 +1124,9 @@
           state.customKeywords.splice(i, 1);
           saveState();
           renderKeywordList();
+          renderHistoryBlacklistMatches();
           evaluateCurrentFeedInput();
+          if (dataMode === 'takeout') renderAnalytics();
         }
       });
     });
@@ -614,14 +1155,60 @@
     input.value = '';
     feedback.textContent = '';
     renderKeywordList();
+    renderHistoryBlacklistMatches();
     evaluateCurrentFeedInput();
+    if (dataMode === 'takeout') renderAnalytics();
+  }
+
+  function renderHistoryBlacklistMatches() {
+    const subtitle = document.getElementById('history-match-subtitle');
+    const badge = document.getElementById('history-match-badge');
+    const summaryEl = document.getElementById('history-match-summary');
+    const listEl = document.getElementById('history-match-list');
+    if (!summaryEl || !listEl) return;
+
+    const stats = computeRecordBlacklistMatches();
+    const pct = stats.totalRecords > 0 ? Math.round((stats.matchedCount / stats.totalRecords) * 100) : 0;
+
+    subtitle.textContent = dataMode === 'takeout'
+      ? `即時掃描本機匯入的 ${stats.totalRecords} 筆 YouTube 紀錄`
+      : `即時掃描預設範例中的 ${stats.totalRecords} 筆 YouTube 紀錄`;
+    badge.textContent = `${stats.matchedCount} 支 (${pct}%)`;
+
+    if (stats.matchedCount === 0) {
+      summaryEl.innerHTML = '目前規則未命中任何觀看紀錄。你可以勾選更多類別或新增關鍵字重新比對。';
+      listEl.innerHTML = '';
+      return;
+    }
+
+    const ruleTagsHtml = stats.ruleBreakdown.slice(0, 6).map(([rule, count]) =>
+      `<span class="badge red">${escapeHtml(rule)} · ${count} 支</span>`
+    ).join('');
+
+    summaryEl.innerHTML = `
+      <div>在 <strong>${stats.totalRecords}</strong> 支紀錄中共命中 <strong>${stats.matchedCount}</strong> 支（<strong>${pct}%</strong>），以下顯示前 ${Math.min(5, stats.matched.length)} 筆範例：</div>
+      <div class="match-rule-tags">${ruleTagsHtml}</div>
+    `;
+
+    listEl.innerHTML = stats.matched.slice(0, 5).map((item) => `
+      <li class="match-item">
+        <span class="match-item-title">${escapeHtml(item.title)}</span>
+        <div class="match-item-meta">
+          <span class="mono">${escapeHtml(item.timeLabel)}</span>
+          <span>${escapeHtml(item.creator)}</span>
+          ${item.isSuspectedShorts ? '<span class="badge amber">疑似 Shorts</span>' : ''}
+          ${item.isLateNight ? '<span class="badge red">深夜</span>' : ''}
+          ${item.matchedRules.map((r) => `<span class="badge red">命中：${escapeHtml(r)}</span>`).join('')}
+        </div>
+      </li>
+    `).join('');
   }
 
   function renderSampleDots() {
     const container = document.getElementById('sample-dots');
     if (!container) return;
     const samples = appData.sampleFeedVideos || [];
-    container.innerHTML = samples.map((video, idx) => `
+    container.innerHTML = samples.map((_video, idx) => `
       <button type="button" class="sample-btn ${idx === currentSampleIndex ? 'is-active' : ''}" data-sample-index="${idx}" aria-label="載入範例影片 ${idx + 1}">
         ${idx + 1}
       </button>
@@ -651,57 +1238,6 @@
 
     renderSampleDots();
     evaluateCurrentFeedInput();
-  }
-
-  function detectCategoryFromText(text) {
-    const lower = text.toLowerCase();
-    for (const cat of FILTER_CATEGORIES) {
-      if (cat.keywords.some((kw) => lower.includes(kw.toLowerCase()))) {
-        return cat.id;
-      }
-    }
-    return '學習與音樂';
-  }
-
-  function evaluateFeedVideo(video) {
-    const combinedText = `${video.title} ${video.tagsText}`.toLowerCase();
-    const resolvedCategory = video.selectedCategory === 'AUTO'
-      ? detectCategoryFromText(combinedText)
-      : video.selectedCategory;
-
-    const matchedRules = [];
-
-    // 1. Check blacklisted category
-    if (state.blacklistedCategories.includes(resolvedCategory)) {
-      matchedRules.push(resolvedCategory);
-    } else if (video.selectedCategory === 'AUTO') {
-      // Also check any blacklisted category keyword match in auto mode
-      FILTER_CATEGORIES.forEach((cat) => {
-        if (state.blacklistedCategories.includes(cat.id) &&
-            cat.keywords.some((kw) => combinedText.includes(kw.toLowerCase())) &&
-            !matchedRules.includes(cat.id)) {
-          matchedRules.push(cat.id);
-        }
-      });
-    }
-
-    // 2. Check custom keywords (support matching #開箱 as either "#開箱" or "開箱")
-    state.customKeywords.forEach((kw) => {
-      const normalized = kw.trim().toLowerCase();
-      if (!normalized) return;
-      const bare = normalized.replace(/^#/, '');
-      if (combinedText.includes(normalized) || (bare.length > 0 && combinedText.includes(bare))) {
-        if (!matchedRules.includes(kw)) {
-          matchedRules.push(kw);
-        }
-      }
-    });
-
-    return {
-      allowed: matchedRules.length === 0,
-      matchedRules,
-      resolvedCategory
-    };
   }
 
   function evaluateCurrentFeedInput() {
@@ -751,17 +1287,15 @@
     document.getElementById('daily-limit-slider').value = String(state.dailyLimitMinutes);
 
     document.getElementById('bedtime-input').value = state.bedtime;
-    document.getElementById('preview-lock-btn-text').textContent = `預覽 ${state.bedtime} 溫和鎖定畫面`;
+    document.getElementById('preview-lock-btn-text').textContent = '立即進入睡前護盾';
     document.getElementById('lock-time-display').textContent = state.bedtime;
 
     document.querySelectorAll('.preset-btn').forEach((btn) => {
       btn.classList.toggle('is-active', btn.dataset.bedtime === state.bedtime);
     });
 
-    const appShell = document.getElementById('app-shell');
-    const graySwitch = document.getElementById('grayscale-switch');
-    appShell.classList.toggle('grayscale-mode', state.grayscaleEnabled);
-    graySwitch.setAttribute('aria-checked', String(state.grayscaleEnabled));
+    document.getElementById('app-shell').classList.toggle('grayscale-mode', state.grayscaleEnabled);
+    document.getElementById('grayscale-switch').setAttribute('aria-checked', String(state.grayscaleEnabled));
 
     renderStreakSection();
   }
@@ -769,12 +1303,12 @@
   function renderStreakSection() {
     document.getElementById('streak-days-value').textContent = String(state.streakDays);
     document.getElementById('lock-streak-display').textContent = `${state.streakDays} 天`;
-    document.getElementById('analytics-streak-inline').textContent = String(state.streakDays);
+    const streakInline = document.getElementById('analytics-streak-inline');
+    if (streakInline) streakInline.textContent = String(state.streakDays);
 
-    const lastSavedEl = document.getElementById('streak-last-saved');
-    lastSavedEl.textContent = state.lastChallengeAt
+    document.getElementById('streak-last-saved').textContent = state.lastChallengeAt
       ? `上次紀錄：${state.lastChallengeAt}`
-      : '上次紀錄：示範初始狀態';
+      : '上次紀錄：尚未更新';
 
     const dotsContainer = document.getElementById('streak-dots');
     const dayLabels = ['D1', 'D2', 'D3', 'D4', 'D5', 'D6', 'D7'];
@@ -794,7 +1328,7 @@
     state.dailyLimitMinutes = clampNumber(newVal, 30, 150, 75);
     saveState();
     renderShieldPage();
-    renderAnalytics();
+    if (dataMode === 'default') renderAnalytics();
   }
 
   function updateBedtime(newTime) {
@@ -803,7 +1337,8 @@
     saveState();
     renderShieldPage();
     updateReadingDynamicText();
-    document.getElementById('risk-threshold-text').textContent = state.bedtime;
+    const riskThreshold = document.getElementById('risk-threshold-text');
+    if (riskThreshold) riskThreshold.textContent = state.bedtime;
   }
 
   function incrementSleepStreak(sourceNote) {
@@ -816,15 +1351,14 @@
     const feedback = document.getElementById('challenge-feedback');
     const feedbackText = document.getElementById('challenge-feedback-text');
     feedback.hidden = false;
-    feedbackText.textContent = `${sourceNote}太棒了！連續睡前挑戰已推進至第 ${state.streakDays} 天（已存於 localStorage）。`;
+    feedbackText.textContent = `${sourceNote}太棒了！連續睡前挑戰已累積第 ${state.streakDays} 天。`;
   }
 
   // ========================================================================
   // Page 4: Fullscreen Gentle Lock Overlay & 5-Min Buffer Timer
   // ========================================================================
   function openLockOverlay(initialSubState) {
-    const overlay = document.getElementById('lock-overlay');
-    overlay.hidden = false;
+    document.getElementById('lock-overlay').hidden = false;
     document.body.style.overflow = 'hidden';
 
     document.getElementById('lock-time-display').textContent = state.bedtime;
@@ -897,7 +1431,7 @@
   }
 
   // ========================================================================
-  // Page 5: Dual-Path Reading & Report Export
+  // Page 5: Dual-Path Reading & Dual-Mode CSV BOM / TXT Export
   // ========================================================================
   function selectReadingTab(mode) {
     const tabTeen = document.getElementById('tab-teen');
@@ -920,13 +1454,23 @@
       : '高刺激類別（尚未勾選）';
 
     document.getElementById('reading-teen-bedtime').textContent = state.bedtime;
-    document.getElementById('reading-parent-bedtime').textContent = state.bedtime;
+    const parentSleepEl = document.getElementById('reading-parent-sleep-text');
 
-    document.getElementById('reading-teen-prompt').textContent =
-      `主動和家人分享本週報表，你可以這樣說：「我有把${blockedText}過濾掉了，平日也控制在 ${appData.meta.weekdayAvgMinutes} 分鐘左右，這週已經連續 ${state.streakDays} 天完成睡前放手機挑戰！」`;
-
-    document.getElementById('reading-parent-prompt').textContent =
-      `試著先肯定孩子已連續 ${state.streakDays} 天完成睡前挑戰，再一起討論：「我發現週末比平日多滑了 ${appData.meta.weekendDiffMinutes} 分鐘，我們週末可以一起安排什麼好玩的活動嗎？」`;
+    if (dataMode === 'takeout' && takeoutData) {
+      parentSleepEl.innerHTML =
+        `本機匯入紀錄顯示 <strong>23:00–05:00</strong> 共有 <strong>${takeoutData.lateNightCount} 支</strong>活躍影片。建議與孩子約定「客廳充電區」，在 <span id="reading-parent-bedtime" class="mono">${escapeHtml(state.bedtime)}</span> 護盾啟動時一起把手機放房外。`;
+      document.getElementById('reading-teen-prompt').textContent =
+        `主動和家人分享本週報表，你可以這樣說：「我有把${blockedText}設進黑名單，也開始練習睡前 1 小時放手機，目前已經連續 ${state.streakDays} 天達成！」`;
+      document.getElementById('reading-parent-prompt').textContent =
+        `試著先肯定孩子已連續 ${state.streakDays} 天完成睡前挑戰，再一起聊聊：「你最近在 YouTube 上看了 ${takeoutData.totalCount} 支影片，其中哪些是你最喜歡或想保留的呢？」`;
+    } else {
+      parentSleepEl.innerHTML =
+        `預設資料顯示 <span id="reading-parent-bedtime" class="mono">${escapeHtml(state.bedtime)}</span> 後累計 ${appData.meta.totalLateNightMinutes} 分鐘使用。建議與孩子約定「客廳充電區」，在睡前護盾啟動時一起把手機放房外。`;
+      document.getElementById('reading-teen-prompt').textContent =
+        `主動和家人分享本週報表，你可以這樣說：「我有把${blockedText}過濾掉了，平日也控制在 ${appData.meta.weekdayAvgMinutes} 分鐘左右，這週已經連續 ${state.streakDays} 天完成睡前放手機挑戰！」`;
+      document.getElementById('reading-parent-prompt').textContent =
+        `試著先肯定孩子已連續 ${state.streakDays} 天完成睡前挑戰，再一起討論：「我發現週末比平日多滑了 ${appData.meta.weekendDiffMinutes} 分鐘，我們週末可以一起安排什麼好玩的活動嗎？」`;
+    }
   }
 
   function buildDateStamp() {
@@ -958,71 +1502,124 @@
   }
 
   function exportCsvReport() {
-    const meta = appData.meta;
-    const rows = [
-      ['不滑了｜短影音自主護盾 — 本週自主調節報表'],
-      ['統計區間', meta.weekRange],
-      ['平台', meta.platform],
-      ['平日平均觀看（分鐘/日）', meta.weekdayAvgMinutes],
-      ['週末平均觀看（分鐘/日）', meta.weekendAvgMinutes],
-      ['週末與平日差距（分鐘）', `+${meta.weekendDiffMinutes}`],
-      ['23:00 後觀看總計（分鐘）', meta.totalLateNightMinutes],
-      ['睡前 1 小時入睡延遲風險（分鐘）', meta.sleepDelayRiskMinutes],
-      ['目前每日自主上限（分鐘）', state.dailyLimitMinutes],
-      ['睡前溫和鎖定時間', state.bedtime],
-      ['連續睡眠挑戰天數', state.streakDays],
-      ['已開啟類別黑名單', state.blacklistedCategories.join(' / ') || '無'],
-      ['自訂過濾關鍵字', state.customKeywords.join(' / ') || '無'],
-      [],
-      ['日期', '星期', '當日總時長(分鐘)', '23:00後觀看(分鐘)', '是否週末', '睡前挑戰達成'],
-      ...appData.dailyLogs.map((d) => [
-        d.date,
-        d.dayLabel,
-        d.totalMinutes,
-        d.lateNightMinutes,
-        d.isWeekend ? '是' : '否',
-        d.challengeDone ? '達成' : '未達成'
-      ]),
-      [],
-      ['觀看類別', '累計時長(分鐘)', '黑名單狀態'],
-      ...appData.categorySummary.map((c) => [
-        c.category,
-        c.minutes,
-        state.blacklistedCategories.includes(c.category) ? '已過濾' : '允許'
-      ])
-    ];
+    let rows;
+    if (dataMode === 'takeout' && takeoutData) {
+      const td = takeoutData;
+      const matchStats = computeRecordBlacklistMatches();
+      rows = [
+        ['不滑了｜YouTube / Shorts 自主護盾 — 本機紀錄統計報表'],
+        ['資料來源', 'Google Takeout（watch-history.json，100% 本機解析）'],
+        ['統計說明', 'Takeout 不含觀看秒數，故以下皆以「觀看支數」誠實統計；疑似 Shorts 係依關鍵字與網址粗略識別'],
+        ['紀錄區間', td.rangeLabel],
+        ['有效觀看支數（最近90天/上限1000筆）', td.totalCount],
+        ['疑似 Shorts 支數', td.shortsCount],
+        ['深夜 23:00–05:00 活躍支數', td.lateNightCount],
+        ['平日觀看支數', td.weekdayCount],
+        ['週末觀看支數', td.weekendCount],
+        ['命中黑名單支數', matchStats.matchedCount],
+        ['睡前護盾設定時間', state.bedtime],
+        ['連續睡眠挑戰天數', state.streakDays],
+        ['已開啟類別黑名單', state.blacklistedCategories.join(' / ') || '無'],
+        ['自訂過濾關鍵字', state.customKeywords.join(' / ') || '無'],
+        [],
+        ['常看頻道 Top 5', '觀看支數'],
+        ...td.topChannels.map((c) => [c.name, c.count]),
+        [],
+        ['星期', '總觀看支數', '23:00–05:00 活躍支數'],
+        ...WEEKDAY_LABELS.map((lbl, idx) => [lbl, td.weekdayCounts[idx], td.weekdayLateCounts[idx]]),
+        [],
+        ['黑名單命中規則', '命中支數'],
+        ...matchStats.ruleBreakdown.map(([rule, count]) => [rule, count])
+      ];
+    } else {
+      const meta = appData.meta;
+      rows = [
+        ['不滑了｜YouTube / Shorts 自主護盾 — 本週自主調節報表（預設範例資料）'],
+        ['統計區間', meta.weekRange],
+        ['平台', meta.platform],
+        ['平日平均觀看（分鐘/日）', meta.weekdayAvgMinutes],
+        ['週末平均觀看（分鐘/日）', meta.weekendAvgMinutes],
+        ['週末與平日差距（分鐘）', `+${meta.weekendDiffMinutes}`],
+        ['23:00 後觀看總計（分鐘）', meta.totalLateNightMinutes],
+        ['睡前 1 小時入睡延遲風險（分鐘）', meta.sleepDelayRiskMinutes],
+        ['目前每日自主上限（分鐘）', state.dailyLimitMinutes],
+        ['睡前溫和鎖定時間', state.bedtime],
+        ['連續睡眠挑戰天數', state.streakDays],
+        ['已開啟類別黑名單', state.blacklistedCategories.join(' / ') || '無'],
+        ['自訂過濾關鍵字', state.customKeywords.join(' / ') || '無'],
+        [],
+        ['日期', '星期', '當日總時長(分鐘)', '23:00後觀看(分鐘)', '是否週末', '睡前挑戰達成'],
+        ...appData.dailyLogs.map((d) => [
+          d.date,
+          d.dayLabel,
+          d.totalMinutes,
+          d.lateNightMinutes,
+          d.isWeekend ? '是' : '否',
+          d.challengeDone ? '達成' : '未達成'
+        ]),
+        [],
+        ['觀看類別', '累計時長(分鐘)', '黑名單狀態'],
+        ...appData.categorySummary.map((c) => [
+          c.category,
+          c.minutes,
+          state.blacklistedCategories.includes(c.category) ? '已過濾' : '允許'
+        ])
+      ];
+    }
 
     const csv = '\uFEFF' + rows.map((r) => r.map(csvCell).join(',')).join('\r\n');
-    const filename = `buhuale-weekly-report-${buildDateStamp()}.csv`;
+    const prefix = dataMode === 'takeout' ? 'buhuale-youtube-report' : 'buhuale-weekly-report';
+    const filename = `${prefix}-${buildDateStamp()}.csv`;
     triggerDownload(csv, filename, 'text/csv;charset=utf-8;');
-    showExportToast(`已匯出 CSV 報表（${filename}），可與家人共讀分享。`);
+    showExportToast(`已匯出 CSV 報表（${filename}），可直接用 Excel 開啟共讀。`);
   }
 
   function exportTextSummary() {
-    const meta = appData.meta;
-    const lines = [
-      '【不滑了｜短影音自主護盾】本週自主調節摘要',
-      `統計區間：${meta.weekRange}`,
-      `模擬帳號：${meta.userProfile}`,
-      '--------------------------------------------',
-      `1. 平日平均觀看：${meta.weekdayAvgMinutes} 分鐘/日`,
-      `2. 週末平均觀看：${meta.weekendAvgMinutes} 分鐘/日（比平日多 +${meta.weekendDiffMinutes} 分鐘）`,
-      `3. ${state.bedtime} 後觀看總計：${meta.totalLateNightMinutes} 分鐘（集中於 ${meta.lateNightNightsCount} 晚）`,
-      `4. 睡眠風險提醒：睡前 1 小時滑手機平均延遲入睡 ${meta.sleepDelayRiskMinutes} 分鐘`,
-      `5. 自主護盾設定：每日上限 ${state.dailyLimitMinutes} 分鐘｜睡前鎖定 ${state.bedtime}`,
-      `6. 連續睡眠挑戰：${state.streakDays} 天`,
-      `7. 已封鎖類別：${state.blacklistedCategories.join('、') || '無'}`,
-      `8. 自訂關鍵字：${state.customKeywords.join('、') || '無'}`,
-      '--------------------------------------------',
-      '【非衝突式親子共讀建議】',
-      `試著先肯定孩子已連續 ${state.streakDays} 天完成睡前挑戰，再一起討論：「週末比平日多滑了 ${meta.weekendDiffMinutes} 分鐘，我們週末可以一起安排什麼好玩的活動嗎？」`
-    ];
-    const filename = `buhuale-weekly-summary-${buildDateStamp()}.txt`;
+    let lines;
+    if (dataMode === 'takeout' && takeoutData) {
+      const td = takeoutData;
+      const matchStats = computeRecordBlacklistMatches();
+      lines = [
+        '【不滑了｜YouTube / Shorts 自主護盾】本機紀錄共讀摘要',
+        `紀錄區間：${td.rangeLabel}`,
+        '說明：Google Takeout 不含觀看秒數，以下均以觀看支數呈現。',
+        '--------------------------------------------',
+        `1. 有效觀看支數：${td.totalCount} 支（含疑似 Shorts ${td.shortsCount} 支）`,
+        `2. 平日 vs 週末：平日 ${td.weekdayCount} 支 / 週末 ${td.weekendCount} 支`,
+        `3. 深夜 23:00–05:00 活躍：${td.lateNightCount} 支`,
+        `4. 命中黑名單關鍵字：${matchStats.matchedCount} 支`,
+        `5. 睡前護盾時間：${state.bedtime}（連續挑戰 ${state.streakDays} 天）`,
+        `6. 常看頻道 Top 5：${td.topChannels.map((c) => `${c.name}(${c.count})`).join('、')}`,
+        '--------------------------------------------',
+        '【非衝突式親子共讀建議】',
+        `試著先肯定孩子已連續 ${state.streakDays} 天完成睡前挑戰，再一起聊聊最近最常看的頻道與睡前 1 小時放手機的約定。`
+      ];
+    } else {
+      const meta = appData.meta;
+      lines = [
+        '【不滑了｜YouTube / Shorts 自主護盾】本週自主調節摘要（預設範例）',
+        `統計區間：${meta.weekRange}`,
+        '--------------------------------------------',
+        `1. 平日平均觀看：${meta.weekdayAvgMinutes} 分鐘/日`,
+        `2. 週末平均觀看：${meta.weekendAvgMinutes} 分鐘/日（比平日多 +${meta.weekendDiffMinutes} 分鐘）`,
+        `3. ${state.bedtime} 後觀看總計：${meta.totalLateNightMinutes} 分鐘（集中於 ${meta.lateNightNightsCount} 晚）`,
+        `4. 睡眠風險提醒：睡前 1 小時滑手機平均延遲入睡 ${meta.sleepDelayRiskMinutes} 分鐘`,
+        `5. 自主護盾設定：每日上限 ${state.dailyLimitMinutes} 分鐘｜睡前鎖定 ${state.bedtime}`,
+        `6. 連續睡眠挑戰：${state.streakDays} 天`,
+        `7. 已封鎖類別：${state.blacklistedCategories.join('、') || '無'}`,
+        `8. 自訂關鍵字：${state.customKeywords.join('、') || '無'}`,
+        '--------------------------------------------',
+        '【非衝突式親子共讀建議】',
+        `試著先肯定孩子已連續 ${state.streakDays} 天完成睡前挑戰，再一起討論：「週末比平日多滑了 ${meta.weekendDiffMinutes} 分鐘，我們週末可以一起安排什麼好玩的活動嗎？」`
+      ];
+    }
+
+    const filename = `buhuale-summary-${buildDateStamp()}.txt`;
     triggerDownload(lines.join('\n'), filename, 'text/plain;charset=utf-8;');
-    showExportToast(`已下載文字摘要（${filename}），適合直接貼上與家人分享。`);
+    showExportToast(`已下載文字摘要（${filename}），方便與家人共讀分享。`);
   }
 
-  function resetAllDemoState() {
+  function resetAllData() {
     try {
       localStorage.removeItem(STORAGE_KEY);
     } catch (_err) {
@@ -1031,24 +1628,30 @@
     stopBufferCountdown();
     closeLockOverlay();
     state = cloneDefaultState();
+    dataMode = 'default';
+    takeoutData = null;
+
     const feedback = document.getElementById('challenge-feedback');
     if (feedback) feedback.hidden = true;
     const kwFeedback = document.getElementById('keyword-feedback');
     if (kwFeedback) kwFeedback.textContent = '';
+    const errEl = document.getElementById('import-error-banner');
+    if (errEl) errEl.hidden = true;
 
+    syncConnectionUI();
     renderCategoryChips();
     renderKeywordList();
+    renderHistoryBlacklistMatches();
     loadSampleVideo(0);
     renderShieldPage();
     updateReadingDynamicText();
     renderAnalytics();
-    showExportToast('已重設所有 Demo 狀態（localStorage 已清除），可重新上台示範。');
+    showExportToast('已重設所有本機設定與紀錄狀態。');
   }
 
   function showExportToast(message) {
     const toast = document.getElementById('export-toast');
-    const toastText = document.getElementById('export-toast-text');
-    toastText.textContent = message;
+    document.getElementById('export-toast-text').textContent = message;
     toast.hidden = false;
   }
 
@@ -1068,6 +1671,12 @@
     document.getElementById('header-buffer-pill').addEventListener('click', () => {
       openLockOverlay('buffer');
     });
+
+    // Google Takeout import controls
+    const fileInput = document.getElementById('takeout-file-input');
+    document.getElementById('import-takeout-btn').addEventListener('click', () => fileInput.click());
+    fileInput.addEventListener('change', handleTakeoutFileChange);
+    document.getElementById('revert-default-btn').addEventListener('click', revertToDefaultData);
 
     // Filter page events
     document.getElementById('keyword-form').addEventListener('submit', handleAddKeyword);
@@ -1109,18 +1718,6 @@
       incrementSleepStreak('已確認手機放房外，');
     });
 
-    document.getElementById('reset-streak-btn').addEventListener('click', () => {
-      state.streakDays = DEFAULT_STATE.streakDays;
-      state.lastChallengeAt = null;
-      saveState();
-      renderStreakSection();
-      updateReadingDynamicText();
-      const feedback = document.getElementById('challenge-feedback');
-      const feedbackText = document.getElementById('challenge-feedback-text');
-      feedback.hidden = false;
-      feedbackText.textContent = '已重設為預設連續 4 天（方便重新測試挑戰流程）。';
-    });
-
     // Lock overlay events
     document.getElementById('lock-close-btn').addEventListener('click', closeLockOverlay);
     document.getElementById('lock-sleep-btn').addEventListener('click', () => {
@@ -1136,7 +1733,7 @@
 
     document.getElementById('lock-done-record-btn').addEventListener('click', () => {
       if (!challengeCompletedInModal) {
-        incrementSleepStreak('完成睡前鎖定並放手機，');
+        incrementSleepStreak('完成睡前護盾並放手機，');
         challengeCompletedInModal = true;
       }
       closeLockOverlay();
@@ -1147,7 +1744,6 @@
       switchPage('shield');
     });
 
-    // Close lock overlay with Escape key
     document.addEventListener('keydown', (e) => {
       if (e.key === 'Escape' && !document.getElementById('lock-overlay').hidden) {
         closeLockOverlay();
@@ -1159,7 +1755,7 @@
     document.getElementById('tab-parent').addEventListener('click', () => selectReadingTab('parent'));
     document.getElementById('export-csv-btn').addEventListener('click', exportCsvReport);
     document.getElementById('export-txt-btn').addEventListener('click', exportTextSummary);
-    document.getElementById('reset-demo-btn').addEventListener('click', resetAllDemoState);
+    document.getElementById('reset-demo-btn').addEventListener('click', resetAllData);
   }
 
   // ========================================================================
@@ -1168,8 +1764,10 @@
   async function init() {
     await loadSampleData();
     bindEvents();
+    syncConnectionUI();
     renderCategoryChips();
     renderKeywordList();
+    renderHistoryBlacklistMatches();
     loadSampleVideo(0);
     renderShieldPage();
     updateReadingDynamicText();
