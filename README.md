@@ -6,7 +6,8 @@
 
 ## GitHub Pages 線上展示連結
 
-- 線上展示連結（待填入）：`https://<你的GitHub帳號>.github.io/buhuale-shield/`
+- 線上展示連結
+- ：`https://<你的GitHub帳號>.github.io/buhuale-shield/`
 
 > **原型 MVP 範圍聲明**  
 > 本作品為**原型 MVP**，使用模擬觀看紀錄示範分析、內容黑名單過濾與睡前 1 小時護盾流程，**不含 iOS/Android 系統層攔截**。所有設定與挑戰天數皆儲存於使用者瀏覽器本機 `localStorage`，不收集也不上傳任何個人資料。
