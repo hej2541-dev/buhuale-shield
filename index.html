@@ -90,10 +90,25 @@
               <span class="material-symbols-outlined" style="font-size:18px;" aria-hidden="true">upload_file</span>
               <span id="import-btn-label">匯入 YouTube 紀錄 (.json)</span>
             </button>
+            <a id="takeout-export-link" href="https://takeout.google.com/settings/takeout/custom/youtube" target="_blank" rel="noopener noreferrer" class="btn btn-secondary btn-sm">
+              <span>前往 Google Takeout 匯出 ↗</span>
+            </a>
             <button id="revert-default-btn" type="button" class="btn btn-secondary btn-sm" hidden>
               <span>切換回預設資料</span>
             </button>
           </div>
+
+          <details class="takeout-guide">
+            <summary class="takeout-guide-summary">
+              <span>如何取得 watch-history.json？（3 步驟）</span>
+              <span class="material-symbols-outlined takeout-guide-chevron" aria-hidden="true">expand_more</span>
+            </summary>
+            <ol class="takeout-guide-steps">
+              <li>只勾「觀看紀錄」</li>
+              <li>「多種格式」改選 <code>JSON</code></li>
+              <li>解壓縮後匯入 <code>watch-history.json</code></li>
+            </ol>
+          </details>
 
           <p id="import-error-banner" class="import-error" hidden role="alert"></p>
         </section>

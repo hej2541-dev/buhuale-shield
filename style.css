@@ -406,6 +406,56 @@ code {
   gap: var(--space-sm);
 }
 
+a.btn {
+  text-decoration: none;
+}
+
+.takeout-guide {
+  border-top: 1px dashed var(--outline-variant);
+  padding-top: 6px;
+}
+
+.takeout-guide-summary {
+  list-style: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-sm);
+  min-height: 38px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--brand-teal);
+  cursor: pointer;
+  user-select: none;
+}
+
+.takeout-guide-summary::-webkit-details-marker {
+  display: none;
+}
+
+.takeout-guide-summary:focus-visible {
+  outline: 2px solid var(--brand-teal);
+  outline-offset: 2px;
+  border-radius: var(--radius-sm);
+}
+
+.takeout-guide-chevron {
+  font-size: 18px;
+  transition: transform var(--t-surface);
+}
+
+.takeout-guide[open] .takeout-guide-chevron {
+  transform: rotate(180deg);
+}
+
+.takeout-guide-steps {
+  margin: 4px 0 2px;
+  padding-left: 20px;
+  font-size: 12px;
+  line-height: 1.75;
+  color: var(--on-surface-variant);
+}
+
 .import-error {
   margin: 0;
   padding: 8px 10px;
