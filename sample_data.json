@@ -1,0 +1,366 @@
+{
+  "meta": {
+    "appName": "不滑了｜短影音自主護盾",
+    "userProfile": "12–15 歲青少年自主調節示範帳號（小宇）",
+    "weekRange": "2026/12/20 – 2026/12/26",
+    "platform": "TikTok",
+    "sleepDelayRiskMinutes": 58,
+    "lateNightThreshold": "23:00",
+    "weekdayAvgMinutes": 68,
+    "weekendAvgMinutes": 115,
+    "weekendDiffMinutes": 47,
+    "totalWeeklyMinutes": 570,
+    "totalLateNightMinutes": 51,
+    "lateNightNightsCount": 3,
+    "defaultStreakDays": 4,
+    "defaultDailyLimitMinutes": 75
+  },
+  "dailyLogs": [
+    {
+      "date": "2026-12-20",
+      "dayLabel": "週一",
+      "totalMinutes": 64,
+      "lateNightMinutes": 15,
+      "isWeekend": false,
+      "challengeDone": false
+    },
+    {
+      "date": "2026-12-21",
+      "dayLabel": "週二",
+      "totalMinutes": 72,
+      "lateNightMinutes": 22,
+      "isWeekend": false,
+      "challengeDone": false
+    },
+    {
+      "date": "2026-12-22",
+      "dayLabel": "週三",
+      "totalMinutes": 68,
+      "lateNightMinutes": 14,
+      "isWeekend": false,
+      "challengeDone": false
+    },
+    {
+      "date": "2026-12-23",
+      "dayLabel": "週四",
+      "totalMinutes": 66,
+      "lateNightMinutes": 0,
+      "isWeekend": false,
+      "challengeDone": true
+    },
+    {
+      "date": "2026-12-24",
+      "dayLabel": "週五",
+      "totalMinutes": 70,
+      "lateNightMinutes": 0,
+      "isWeekend": false,
+      "challengeDone": true
+    },
+    {
+      "date": "2026-12-25",
+      "dayLabel": "週六",
+      "totalMinutes": 118,
+      "lateNightMinutes": 0,
+      "isWeekend": true,
+      "challengeDone": true
+    },
+    {
+      "date": "2026-12-26",
+      "dayLabel": "週日",
+      "totalMinutes": 112,
+      "lateNightMinutes": 0,
+      "isWeekend": true,
+      "challengeDone": true
+    }
+  ],
+  "categorySummary": [
+    {
+      "category": "美妝穿搭",
+      "minutes": 142,
+      "filterable": true,
+      "color": "#C04A4A"
+    },
+    {
+      "category": "帶貨開箱",
+      "minutes": 118,
+      "filterable": true,
+      "color": "#D99B38"
+    },
+    {
+      "category": "挑戰惡搞",
+      "minutes": 104,
+      "filterable": true,
+      "color": "#8E5A5A"
+    },
+    {
+      "category": "深夜高刺激影片",
+      "minutes": 86,
+      "filterable": true,
+      "color": "#1D3557"
+    },
+    {
+      "category": "學習與音樂",
+      "minutes": 68,
+      "filterable": false,
+      "color": "#1E7F7F"
+    },
+    {
+      "category": "兒童內容",
+      "minutes": 52,
+      "filterable": true,
+      "color": "#6E7979"
+    }
+  ],
+  "watchHistory": [
+    {
+      "id": "w01",
+      "date": "2026-12-26",
+      "dayLabel": "週日",
+      "time": "16:20",
+      "after23": false,
+      "title": "3 分鐘學會 Lo-fi 吉他和弦轉換",
+      "creator": "@guitar.notes",
+      "category": "學習與音樂",
+      "hashtags": ["#音樂學習", "#吉他練習"],
+      "durationMinutes": 18
+    },
+    {
+      "id": "w02",
+      "date": "2026-12-26",
+      "dayLabel": "週日",
+      "time": "15:05",
+      "after23": false,
+      "title": "冬季顯瘦穿搭 5 套平價示範",
+      "creator": "@momo.style",
+      "category": "美妝穿搭",
+      "hashtags": ["#穿搭", "#美妝穿搭", "#冬季"],
+      "durationMinutes": 24
+    },
+    {
+      "id": "w03",
+      "date": "2026-12-25",
+      "dayLabel": "週六",
+      "time": "21:15",
+      "after23": false,
+      "title": "超狂盲盒限時開箱！最後一件竟然中隱藏版",
+      "creator": "@unbox.daily",
+      "category": "帶貨開箱",
+      "hashtags": ["#開箱", "#限時搶購", "#盲盒"],
+      "durationMinutes": 29
+    },
+    {
+      "id": "w04",
+      "date": "2026-12-25",
+      "dayLabel": "週六",
+      "time": "19:40",
+      "after23": false,
+      "title": "校園 10 秒憋笑挑戰，最後一個太狠了",
+      "creator": "@prank.crew",
+      "category": "挑戰惡搞",
+      "hashtags": ["#挑戰", "#惡搞", "#校園"],
+      "durationMinutes": 26
+    },
+    {
+      "id": "w05",
+      "date": "2026-12-24",
+      "dayLabel": "週五",
+      "time": "20:10",
+      "after23": false,
+      "title": "段考物理必背公式動畫記憶法",
+      "creator": "@study.spark",
+      "category": "學習與音樂",
+      "hashtags": ["#讀書筆記", "#物理", "#國中"],
+      "durationMinutes": 22
+    },
+    {
+      "id": "w06",
+      "date": "2026-12-24",
+      "dayLabel": "週五",
+      "time": "18:30",
+      "after23": false,
+      "title": "開架唇釉 6 色黃皮實測無濾鏡",
+      "creator": "@lip.lab",
+      "category": "美妝穿搭",
+      "hashtags": ["#美妝", "#唇釉試色"],
+      "durationMinutes": 20
+    },
+    {
+      "id": "w07",
+      "date": "2026-12-23",
+      "dayLabel": "週四",
+      "time": "21:45",
+      "after23": false,
+      "title": "超可愛兒童卡通黏土故事合集",
+      "creator": "@kid.clay",
+      "category": "兒童內容",
+      "hashtags": ["#兒童卡通", "#手作"],
+      "durationMinutes": 16
+    },
+    {
+      "id": "w08",
+      "date": "2026-12-22",
+      "dayLabel": "週三",
+      "time": "23:18",
+      "after23": true,
+      "title": "深夜極限爆吃辣火雞麵 ASMR 宵夜吃播",
+      "creator": "@midnight.bite",
+      "category": "深夜高刺激影片",
+      "hashtags": ["#宵夜吃播", "#深夜", "#ASMR"],
+      "durationMinutes": 14
+    },
+    {
+      "id": "w09",
+      "date": "2026-12-22",
+      "dayLabel": "週三",
+      "time": "19:20",
+      "after23": false,
+      "title": "夜市百元神奇小物帶貨開箱實測",
+      "creator": "@shop.now.tw",
+      "category": "帶貨開箱",
+      "hashtags": ["#開箱", "#帶貨", "#好物推薦"],
+      "durationMinutes": 21
+    },
+    {
+      "id": "w10",
+      "date": "2026-12-21",
+      "dayLabel": "週二",
+      "time": "23:32",
+      "after23": true,
+      "title": "15 秒反轉都市傳說驚悚音效版",
+      "creator": "@twist.zone",
+      "category": "深夜高刺激影片",
+      "hashtags": ["#深夜高刺激", "#反轉", "#都市傳說"],
+      "durationMinutes": 22
+    },
+    {
+      "id": "w11",
+      "date": "2026-12-21",
+      "dayLabel": "週二",
+      "time": "18:55",
+      "after23": false,
+      "title": "雙人默契接歌懲罰大挑戰",
+      "creator": "@fun.duo",
+      "category": "挑戰惡搞",
+      "hashtags": ["#挑戰惡搞", "#接歌"],
+      "durationMinutes": 19
+    },
+    {
+      "id": "w12",
+      "date": "2026-12-20",
+      "dayLabel": "週一",
+      "time": "23:12",
+      "after23": true,
+      "title": "快節奏電音霓虹視覺衝擊合集（停不下來）",
+      "creator": "@neon.pulse",
+      "category": "深夜高刺激影片",
+      "hashtags": ["#深夜", "#高能剪輯", "#電音"],
+      "durationMinutes": 15
+    },
+    {
+      "id": "w13",
+      "date": "2026-12-20",
+      "dayLabel": "週一",
+      "time": "17:45",
+      "after23": false,
+      "title": "英文單字詞根速記 5 分鐘挑戰",
+      "creator": "@eng.bites",
+      "category": "學習與音樂",
+      "hashtags": ["#英文學習", "#會考"],
+      "durationMinutes": 14
+    },
+    {
+      "id": "w14",
+      "date": "2026-12-20",
+      "dayLabel": "週一",
+      "time": "16:30",
+      "after23": false,
+      "title": "早八偽素顏 5 分鐘快速底妝教學",
+      "creator": "@daily.glow",
+      "category": "美妝穿搭",
+      "hashtags": ["#美妝", "#偽素顏", "#穿搭"],
+      "durationMinutes": 17
+    }
+  ],
+  "sampleFeedVideos": [
+    {
+      "id": "f01",
+      "creator": "@shop.now.tw",
+      "title": "直播限定！99 元超狂手機殼大禮包開箱實測",
+      "category": "帶貨開箱",
+      "hashtags": ["#開箱", "#限時搶購", "#帶貨"],
+      "durationLabel": "0:48",
+      "views": "18.4 萬",
+      "accentTheme": "amber"
+    },
+    {
+      "id": "f02",
+      "creator": "@momo.style",
+      "title": "韓系秋冬氛圍感妝容與百搭針織穿搭",
+      "category": "美妝穿搭",
+      "hashtags": ["#美妝", "#穿搭", "#冬季妝容"],
+      "durationLabel": "0:55",
+      "views": "12.6 萬",
+      "accentTheme": "rose"
+    },
+    {
+      "id": "f03",
+      "creator": "@midnight.bite",
+      "title": "凌晨 1 點爆辣起司麵雙倍音效宵夜吃播",
+      "category": "深夜高刺激影片",
+      "hashtags": ["#宵夜吃播", "#深夜", "#高能"],
+      "durationLabel": "1:02",
+      "views": "24.1 萬",
+      "accentTheme": "navy"
+    },
+    {
+      "id": "f04",
+      "creator": "@study.spark",
+      "title": "3 分鐘搞懂牛頓三大運動定律生活圖解",
+      "category": "學習與音樂",
+      "hashtags": ["#物理", "#讀書筆記", "#國中"],
+      "durationLabel": "0:58",
+      "views": "6.2 萬",
+      "accentTheme": "teal"
+    },
+    {
+      "id": "f05",
+      "creator": "@prank.crew",
+      "title": "整人挑戰！假裝打翻珍奶看同學 10 秒反應",
+      "category": "挑戰惡搞",
+      "hashtags": ["#挑戰", "#惡搞", "#整人"],
+      "durationLabel": "0:36",
+      "views": "31.5 萬",
+      "accentTheme": "plum"
+    },
+    {
+      "id": "f06",
+      "creator": "@kid.clay",
+      "title": "會唱歌的小恐龍睡前卡通動畫兒歌",
+      "category": "兒童內容",
+      "hashtags": ["#兒童卡通", "#兒歌", "#動畫"],
+      "durationLabel": "1:15",
+      "views": "9.8 萬",
+      "accentTheme": "slate"
+    },
+    {
+      "id": "f07",
+      "creator": "@guitar.notes",
+      "title": "睡前放鬆木吉他指彈：雨聲與和弦循環",
+      "category": "學習與音樂",
+      "hashtags": ["#吉他", "#輕音樂", "#放鬆"],
+      "durationLabel": "1:20",
+      "views": "4.5 萬",
+      "accentTheme": "teal"
+    },
+    {
+      "id": "f08",
+      "creator": "@unbox.daily",
+      "title": "超便宜文具組開箱，居然能抽到隱藏款？",
+      "category": "學習與音樂",
+      "hashtags": ["#開箱", "#文具", "#生活"],
+      "durationLabel": "0:42",
+      "views": "7.9 萬",
+      "accentTheme": "amber"
+    }
+  ]
+}

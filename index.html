@@ -1,0 +1,756 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="description" content="不滑了｜短影音自主護盾：針對 12–15 歲青少年的純前端 TikTok 自主調節與親子共讀互動網頁原型。">
+  <title>不滑了｜短影音自主護盾</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Spline+Sans+Mono:wght@500;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=block" rel="stylesheet">
+  <link rel="stylesheet" href="./style.css">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js" defer></script>
+  <script src="./app.js" defer></script>
+</head>
+<body>
+  <!-- Mobile App Shell (#app-shell receives .grayscale-mode so #lock-overlay stays colored and fixed) -->
+  <div id="app-shell" class="app-shell">
+
+    <!-- Shared Sticky Header -->
+    <header class="app-header">
+      <div class="brand-group">
+        <div class="brand-icon" aria-hidden="true">
+          <span class="material-symbols-outlined">shield</span>
+        </div>
+        <div class="brand-text">
+          <span class="brand-title">不滑了</span>
+          <span class="brand-subtitle">短影音自主護盾</span>
+        </div>
+      </div>
+      <div class="header-pills">
+        <button id="header-buffer-pill" type="button" class="status-pill is-buffer" hidden aria-label="返回 5 分鐘緩衝倒數">
+          <span class="material-symbols-outlined" aria-hidden="true">timer</span>
+          <span id="header-buffer-text" class="mono">05:00</span>
+        </button>
+        <div id="header-status-pill" class="status-pill">
+          <span class="material-symbols-outlined" aria-hidden="true">verified_user</span>
+          <span>TikTok 護盾中</span>
+        </div>
+      </div>
+    </header>
+
+    <!-- Main Views -->
+    <main class="app-main">
+
+      <!-- ================================================================
+           Page 1: Analytics Dashboard (分析)
+           ================================================================ -->
+      <section id="page-analytics" class="page-view" aria-labelledby="title-analytics">
+        <div class="page-heading">
+          <h1 id="title-analytics" class="page-title">本週觀看分析</h1>
+          <p class="page-desc">
+            統計區間：<span id="analytics-week-range" class="mono">2026/12/20 – 2026/12/26</span>（模擬 TikTok 紀錄）
+          </p>
+        </div>
+
+        <!-- KPI Summary Grid -->
+        <div class="kpi-grid">
+          <article class="kpi-card">
+            <span class="kpi-label">
+              平日平均
+              <span class="material-symbols-outlined" style="font-size:16px;color:#1E7F7F;" aria-hidden="true">school</span>
+            </span>
+            <div class="kpi-value"><span id="kpi-weekday-avg">68</span><span class="unit">分鐘/日</span></div>
+            <span class="kpi-note">週一至週五合計 340 分</span>
+          </article>
+
+          <article class="kpi-card">
+            <span class="kpi-label">
+              週末平均
+              <span class="material-symbols-outlined" style="font-size:16px;color:#D99B38;" aria-hidden="true">weekend</span>
+            </span>
+            <div class="kpi-value accent-amber"><span id="kpi-weekend-avg">115</span><span class="unit">分鐘/日</span></div>
+            <span id="kpi-weekend-diff" class="kpi-note up-warn">比平日多 +47 分鐘</span>
+          </article>
+
+          <article class="kpi-card">
+            <span class="kpi-label">
+              23:00 後觀看
+              <span class="material-symbols-outlined" style="font-size:16px;color:#C04A4A;" aria-hidden="true">bedtime</span>
+            </span>
+            <div class="kpi-value accent-red"><span id="kpi-late-night">51</span><span class="unit">分鐘/週</span></div>
+            <span id="kpi-late-nights-note" class="kpi-note">集中於 3 個平日深夜</span>
+          </article>
+
+          <article class="kpi-card">
+            <span class="kpi-label">
+              目前每日上限
+              <span class="material-symbols-outlined" style="font-size:16px;color:#1D3557;" aria-hidden="true">hourglass_top</span>
+            </span>
+            <div class="kpi-value accent-teal"><span id="kpi-daily-limit">75</span><span class="unit">分鐘/日</span></div>
+            <span id="kpi-limit-status" class="kpi-note">平日皆在上限內</span>
+          </article>
+        </div>
+
+        <!-- Dynamic Limit & Blacklist Progress Card -->
+        <article id="analytics-progress-card" class="card">
+          <div class="card-header">
+            <div class="card-header-left">
+              <div class="icon-badge teal">
+                <span class="material-symbols-outlined" aria-hidden="true">speed</span>
+              </div>
+              <div>
+                <h2 class="card-title">本週自主上限與過濾進度</h2>
+                <p class="card-subtitle">隨每日上限與黑名單開關即時動態計算</p>
+              </div>
+            </div>
+          </div>
+
+          <div class="progress-list">
+            <div class="progress-item">
+              <div class="progress-head">
+                <span class="progress-label">平日平均佔每日上限</span>
+                <span id="progress-weekday-pct" class="progress-pct mono">0%</span>
+              </div>
+              <div class="progress-track">
+                <div id="progress-weekday-bar" class="progress-fill is-teal" style="width: 0%;"></div>
+              </div>
+              <span id="progress-weekday-detail" class="progress-detail">計算中…</span>
+            </div>
+
+            <div class="progress-item">
+              <div class="progress-head">
+                <span class="progress-label">週末平均佔每日上限</span>
+                <span id="progress-weekend-pct" class="progress-pct mono">0%</span>
+              </div>
+              <div class="progress-track">
+                <div id="progress-weekend-bar" class="progress-fill is-amber" style="width: 0%;"></div>
+              </div>
+              <span id="progress-weekend-detail" class="progress-detail">計算中…</span>
+            </div>
+
+            <div class="progress-item">
+              <div class="progress-head">
+                <span class="progress-label">已啟用黑名單可攔截時長</span>
+                <span id="progress-filter-pct" class="progress-pct mono">0%</span>
+              </div>
+              <div class="progress-track">
+                <div id="progress-filter-bar" class="progress-fill is-teal" style="width: 0%;"></div>
+              </div>
+              <span id="progress-filter-detail" class="progress-detail">計算中…</span>
+            </div>
+          </div>
+        </article>
+
+        <!-- 58-Minute Sleep Delay Risk Banner -->
+        <aside class="risk-banner" role="alert" aria-live="polite">
+          <div class="risk-banner-head">
+            <span class="material-symbols-outlined" style="color:#C04A4A;font-size:22px;margin-top:1px;" aria-hidden="true">warning</span>
+            <h2 class="risk-banner-title">睡前 1 小時滑手機，平均延遲入睡 58 分鐘</h2>
+          </div>
+          <p class="risk-banner-text">
+            研究指出，睡前 1 小時接觸高節奏短影音與螢幕藍光，會抑制褪黑激素並平均造成 <strong>58 分鐘</strong>入睡延遲風險。你本週在 <span id="risk-threshold-text" class="mono">23:00</span> 後共觀看 <strong id="risk-late-minutes">51</strong> 分鐘，建議提早開啟溫和鎖定護盾。
+          </p>
+          <div class="risk-banner-actions">
+            <span class="badge red">高風險提醒</span>
+            <button id="goto-shield-btn" type="button" class="btn btn-soft-red btn-sm">
+              <span>前往設定睡前護盾</span>
+              <span class="material-symbols-outlined" style="font-size:16px;" aria-hidden="true">arrow_forward</span>
+            </button>
+          </div>
+        </aside>
+
+        <!-- Chart 1: Category Distribution Bar Chart -->
+        <article class="card">
+          <div class="card-header">
+            <div class="card-header-left">
+              <div class="icon-badge navy">
+                <span class="material-symbols-outlined" aria-hidden="true">bar_chart</span>
+              </div>
+              <div>
+                <h2 class="card-title">觀看類別分佈</h2>
+                <p class="card-subtitle">單位：分鐘（磚紅色標示已加入黑名單類別）</p>
+              </div>
+            </div>
+            <span id="analytics-total-badge" class="badge navy mono">570 分</span>
+          </div>
+          <div class="chart-wrap">
+            <canvas id="category-chart" aria-label="觀看類別分佈長條圖" role="img"></canvas>
+          </div>
+          <div class="chart-legend-note">
+            <span class="material-symbols-outlined" style="font-size:16px;color:#1E7F7F;" aria-hidden="true">info</span>
+            <span id="category-chart-note">已封鎖類別會標示為「已過濾」，可至「過濾」頁即時調整。</span>
+          </div>
+        </article>
+
+        <!-- Chart 2: Daily Trend Line Chart -->
+        <article class="card">
+          <div class="card-header">
+            <div class="card-header-left">
+              <div class="icon-badge teal">
+                <span class="material-symbols-outlined" aria-hidden="true">show_chart</span>
+              </div>
+              <div>
+                <h2 class="card-title">每日觀看趨勢與深夜時長</h2>
+                <p class="card-subtitle">對比每日總時長、23:00 後觀看與自主上限</p>
+              </div>
+            </div>
+          </div>
+          <div class="chart-wrap chart-tall">
+            <canvas id="trend-chart" aria-label="每日觀看趨勢折線圖" role="img"></canvas>
+          </div>
+          <div class="chart-legend-note">
+            <span class="material-symbols-outlined" style="font-size:16px;color:#D99B38;" aria-hidden="true">insights</span>
+            <span>週四起連續 <strong id="analytics-streak-inline">4</strong> 天達成睡前護盾挑戰，深夜觀看歸零。</span>
+          </div>
+        </article>
+
+        <!-- Recent Watch History -->
+        <article class="card">
+          <div class="card-header">
+            <div class="card-header-left">
+              <div class="icon-badge amber">
+                <span class="material-symbols-outlined" aria-hidden="true">history</span>
+              </div>
+              <div>
+                <h2 class="card-title">模擬觀看紀錄明細</h2>
+                <p class="card-subtitle">取自 sample_data.json（顯示最新 8 筆）</p>
+              </div>
+            </div>
+          </div>
+          <ul id="watch-history-list" class="history-list"></ul>
+        </article>
+      </section>
+
+      <!-- ================================================================
+           Page 2: Content Blacklist & Simulated Feed (過濾)
+           ================================================================ -->
+      <section id="page-filter" class="page-view" hidden aria-labelledby="title-filter">
+        <div class="page-heading">
+          <h1 id="title-filter" class="page-title">內容黑名單與過濾</h1>
+          <p class="page-desc">先攔截高刺激與推銷內容，減少演算法觸發被動滑行。</p>
+        </div>
+
+        <!-- Category Blacklist Chips -->
+        <article class="card">
+          <div class="card-header">
+            <div class="card-header-left">
+              <div class="icon-badge red">
+                <span class="material-symbols-outlined" aria-hidden="true">filter_alt</span>
+              </div>
+              <div>
+                <h2 class="card-title">類別黑名單開關</h2>
+                <p class="card-subtitle">點擊切換是否攔截該類別短影音</p>
+              </div>
+            </div>
+            <span id="active-cat-count" class="badge red">已開啟 3/5</span>
+          </div>
+          <div id="category-chips" class="chip-grid" role="group" aria-label="類別黑名單標籤"></div>
+        </article>
+
+        <!-- Custom Keywords -->
+        <article class="card">
+          <div class="card-header">
+            <div class="card-header-left">
+              <div class="icon-badge navy">
+                <span class="material-symbols-outlined" aria-hidden="true">tag</span>
+              </div>
+              <div>
+                <h2 class="card-title">自訂關鍵字 / Hashtag</h2>
+                <p class="card-subtitle">例如 #開箱、限時搶購、吃播</p>
+              </div>
+            </div>
+            <span id="active-kw-count" class="badge navy">3 個</span>
+          </div>
+
+          <form id="keyword-form" class="keyword-form" novalidate>
+            <input id="keyword-input" type="text" class="text-input" placeholder="輸入關鍵字，例如 #開箱" maxlength="20" aria-label="輸入自訂關鍵字">
+            <button type="submit" class="btn btn-primary btn-sm" style="white-space:nowrap;">
+              <span class="material-symbols-outlined" style="font-size:18px;" aria-hidden="true">add</span>
+              <span>新增</span>
+            </button>
+          </form>
+          <div id="keyword-feedback" class="inline-feedback" aria-live="polite"></div>
+          <div id="keyword-list" class="keyword-list" aria-label="已新增的自訂關鍵字"></div>
+        </article>
+
+        <!-- Simulated Feed Tester -->
+        <article class="card">
+          <div class="card-header">
+            <div class="card-header-left">
+              <div class="icon-badge teal">
+                <span class="material-symbols-outlined" aria-hidden="true">smart_display</span>
+              </div>
+              <div>
+                <h2 class="card-title">模擬動態牆測試</h2>
+                <p class="card-subtitle">切換範例影片或手動輸入，即時判斷播放狀態</p>
+              </div>
+            </div>
+          </div>
+
+          <!-- Sample Video Switcher -->
+          <div class="sample-switcher">
+            <button id="prev-sample-btn" type="button" class="btn btn-secondary btn-sm" aria-label="上一支範例影片">
+              <span class="material-symbols-outlined" style="font-size:18px;" aria-hidden="true">chevron_left</span>
+              <span>上一支</span>
+            </button>
+            <div id="sample-dots" class="sample-dots" role="group" aria-label="選擇範例影片"></div>
+            <button id="next-sample-btn" type="button" class="btn btn-secondary btn-sm" aria-label="下一支範例影片">
+              <span>下一支</span>
+              <span class="material-symbols-outlined" style="font-size:18px;" aria-hidden="true">chevron_right</span>
+            </button>
+          </div>
+
+          <!-- Manual Input Fields -->
+          <div class="tester-fields">
+            <div class="field-group">
+              <label for="test-title-input" class="field-label">影片標題（可手動編輯）</label>
+              <input id="test-title-input" type="text" class="text-input" placeholder="例如：限時開箱超好用小物實測">
+            </div>
+            <div class="field-group">
+              <label for="test-tags-input" class="field-label">Hashtag / 關鍵字（以空白或逗號分隔）</label>
+              <input id="test-tags-input" type="text" class="text-input" placeholder="例如：#開箱 #日常">
+            </div>
+            <div class="field-group">
+              <label for="test-cat-select" class="field-label">影片類別判定</label>
+              <select id="test-cat-select" class="select-input">
+                <option value="AUTO">自動依內容關鍵字偵測</option>
+                <option value="美妝穿搭">美妝穿搭</option>
+                <option value="兒童內容">兒童內容</option>
+                <option value="帶貨開箱">帶貨開箱</option>
+                <option value="深夜高刺激影片">深夜高刺激影片</option>
+                <option value="挑戰惡搞">挑戰惡搞</option>
+                <option value="學習與音樂">學習與音樂（正向安全）</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- Instant Filter Verdict -->
+          <div id="feed-status-bar" class="feed-status-bar is-allowed" role="status" aria-live="polite">
+            <span id="feed-status-icon" class="material-symbols-outlined" aria-hidden="true">check_circle</span>
+            <span id="feed-status-text">允許播放</span>
+          </div>
+
+          <!-- Mock Short Video Card -->
+          <div id="feed-card-stage" class="feed-card-stage">
+            <div id="feed-preview-visual" class="feed-preview-visual" data-theme="amber">
+              <div class="feed-top-row">
+                <span id="feed-cat-badge" class="feed-cat-tag">帶貨開箱</span>
+                <span id="feed-duration-badge" class="feed-duration">0:48</span>
+              </div>
+              <div class="feed-center-play" aria-hidden="true">
+                <div class="play-circle">
+                  <span class="material-symbols-outlined">play_arrow</span>
+                </div>
+              </div>
+              <div class="feed-bottom-info">
+                <span id="feed-creator-text" class="feed-creator">@shop.now.tw · 18.4 萬次觀看</span>
+                <h3 id="feed-title-text" class="feed-video-title">直播限定！99 元超狂手機殼大禮包開箱實測</h3>
+                <span id="feed-tags-text" class="feed-hashtags">#開箱 #限時搶購 #帶貨</span>
+              </div>
+            </div>
+
+            <!-- Blur Shield Overlay -->
+            <div id="feed-block-overlay" class="feed-block-overlay" hidden>
+              <div class="feed-block-icon" aria-hidden="true">
+                <span class="material-symbols-outlined">visibility_off</span>
+              </div>
+              <p class="feed-block-title">已自動模糊遮蔽</p>
+              <p id="feed-block-reason" class="feed-block-reason">已過濾：命中「帶貨開箱」黑名單</p>
+            </div>
+          </div>
+        </article>
+      </section>
+
+      <!-- ================================================================
+           Page 3: Bedtime Shield & Sleep Challenge (護盾)
+           ================================================================ -->
+      <section id="page-shield" class="page-view" hidden aria-labelledby="title-shield">
+        <div class="page-heading">
+          <h1 id="title-shield" class="page-title">睡前護盾與挑戰</h1>
+          <p class="page-desc">用溫和減刺激取代強制封鎖，守住睡前關鍵 1 小時。</p>
+        </div>
+
+        <!-- Daily Limit Card -->
+        <article class="card">
+          <div class="card-header">
+            <div class="card-header-left">
+              <div class="icon-badge teal">
+                <span class="material-symbols-outlined" aria-hidden="true">hourglass_bottom</span>
+              </div>
+              <div>
+                <h2 class="card-title">每日 TikTok 上限</h2>
+                <p class="card-subtitle">同步更新「分析」頁折線圖的自主上限參考線</p>
+              </div>
+            </div>
+          </div>
+
+          <div class="control-value-row">
+            <div class="big-mono"><span id="daily-limit-value">75</span><span class="unit">分鐘 / 日</span></div>
+            <div class="stepper-group">
+              <button id="limit-minus-btn" type="button" class="stepper-btn" aria-label="減少 5 分鐘">-5</button>
+              <button id="limit-plus-btn" type="button" class="stepper-btn" aria-label="增加 5 分鐘">+5</button>
+            </div>
+          </div>
+          <input id="daily-limit-slider" type="range" class="range-slider" min="30" max="150" step="5" value="75" aria-label="每日 TikTok 使用上限滑桿">
+          <div class="range-ticks">
+            <span>30m</span>
+            <span>60m</span>
+            <span>90m</span>
+            <span>120m</span>
+            <span>150m</span>
+          </div>
+        </article>
+
+        <!-- Bedtime Time Card -->
+        <article class="card">
+          <div class="card-header">
+            <div class="card-header-left">
+              <div class="icon-badge navy">
+                <span class="material-symbols-outlined" aria-hidden="true">bedtime</span>
+              </div>
+              <div>
+                <h2 class="card-title">睡前溫和鎖定時間</h2>
+                <p class="card-subtitle">建議設定於就寢前 1 小時，避開 58 分鐘延遲風險</p>
+              </div>
+            </div>
+          </div>
+
+          <div class="preset-row" role="group" aria-label="睡前時間快速選項">
+            <button type="button" class="preset-btn" data-bedtime="22:00">22:00</button>
+            <button type="button" class="preset-btn" data-bedtime="22:30">22:30</button>
+            <button type="button" class="preset-btn is-active" data-bedtime="23:00">23:00</button>
+            <button type="button" class="preset-btn" data-bedtime="23:30">23:30</button>
+          </div>
+
+          <div class="time-input-row">
+            <label for="bedtime-input" class="field-label">自訂啟動時間</label>
+            <input id="bedtime-input" type="time" class="time-input" value="23:00">
+          </div>
+        </article>
+
+        <!-- Grayscale & Preview Card -->
+        <article class="card">
+          <div class="switch-row">
+            <div class="card-header-left">
+              <div class="icon-badge amber">
+                <span class="material-symbols-outlined" aria-hidden="true">contrast</span>
+              </div>
+              <div>
+                <h2 class="card-title">灰階冷靜模式</h2>
+                <p class="card-subtitle">降低介面色彩刺激，減少多巴胺追劇衝動</p>
+              </div>
+            </div>
+            <button id="grayscale-switch" type="button" role="switch" aria-checked="false" aria-label="切換灰階冷靜模式" class="switch-btn">
+              <span class="switch-thumb"></span>
+            </button>
+          </div>
+
+          <button id="preview-lock-btn" type="button" class="btn btn-navy btn-full">
+            <span class="material-symbols-outlined" aria-hidden="true">shield_moon</span>
+            <span id="preview-lock-btn-text">預覽 23:00 溫和鎖定畫面</span>
+          </button>
+        </article>
+
+        <!-- Sleep Challenge Streak Card -->
+        <article class="card streak-card">
+          <div class="card-header">
+            <div class="card-header-left">
+              <div class="icon-badge teal">
+                <span class="material-symbols-outlined" aria-hidden="true">emoji_events</span>
+              </div>
+              <div>
+                <h2 class="card-title">今晚睡眠挑戰</h2>
+                <p class="card-subtitle">資料自動儲存於瀏覽器 localStorage</p>
+              </div>
+            </div>
+            <span class="badge teal">連續紀錄</span>
+          </div>
+
+          <div class="streak-display">
+            <div class="streak-number-box">
+              <span id="streak-days-value" class="streak-number">4</span>
+              <span class="streak-unit">天連續達成</span>
+            </div>
+            <span class="badge amber">目標 7 天</span>
+          </div>
+
+          <div id="streak-dots" class="streak-dots" aria-label="7 天挑戰進度"></div>
+
+          <button id="start-challenge-btn" type="button" class="btn btn-primary btn-full">
+            <span class="material-symbols-outlined" aria-hidden="true">hotel</span>
+            <span>手機已放房外，開始今晚睡眠挑戰</span>
+          </button>
+
+          <div id="challenge-feedback" class="challenge-feedback" hidden role="status" aria-live="polite">
+            <span class="material-symbols-outlined" style="color:#1E7F7F;font-size:18px;" aria-hidden="true">check_circle</span>
+            <span id="challenge-feedback-text"></span>
+          </div>
+
+          <div class="streak-footer">
+            <span id="streak-last-saved" class="section-meta">上次紀錄：示範初始狀態</span>
+            <button id="reset-streak-btn" type="button" class="btn-link">重設為預設 4 天</button>
+          </div>
+        </article>
+      </section>
+
+      <!-- ================================================================
+           Page 5: Dual-Path Reading & Export (共讀)
+           ================================================================ -->
+      <section id="page-reading" class="page-view" hidden aria-labelledby="title-reading">
+        <div class="page-heading">
+          <h1 id="title-reading" class="page-title">親子共讀與設定</h1>
+          <p class="page-desc">用科學理解取代爭執，建立彼此信任的螢幕約定。</p>
+        </div>
+
+        <!-- Segmented Switch: 青少年自主模式 / 家長共讀卡 -->
+        <div class="segmented-tabs" role="tablist" aria-label="雙路徑模式切換">
+          <button role="tab" id="tab-teen" type="button" aria-selected="true" aria-controls="panel-teen" tabindex="0" class="seg-tab">
+            青少年自主模式
+          </button>
+          <button role="tab" id="tab-parent" type="button" aria-selected="false" aria-controls="panel-parent" tabindex="-1" class="seg-tab">
+            家長共讀卡
+          </button>
+        </div>
+
+        <!-- Panel 1: 青少年自主模式 -->
+        <div role="tabpanel" id="panel-teen" aria-labelledby="tab-teen" tabindex="0" class="reading-panel">
+          <article class="card">
+            <div class="card-header-left">
+              <div class="icon-badge teal">
+                <span class="material-symbols-outlined" aria-hidden="true">psychology</span>
+              </div>
+              <h2 class="card-title">多巴胺獎勵迴路</h2>
+            </div>
+            <p class="card-body">
+              短影音的「下一支可能更有趣」會讓大腦不斷分泌多巴胺。這不是自制力差，而是演算法設計。先把不想看的類別加入黑名單，就能大幅減少停不下來的衝動。
+            </p>
+          </article>
+
+          <article class="card">
+            <div class="card-header-left">
+              <div class="icon-badge red">
+                <span class="material-symbols-outlined" aria-hidden="true">bedtime</span>
+              </div>
+              <h2 class="card-title">睡前藍光與延遲 58 分鐘風險</h2>
+            </div>
+            <p class="card-body">
+              晚上 <span id="reading-teen-bedtime" class="mono">23:00</span> 後滑手機，螢幕藍光加上高節奏影音，平均會造成 58 分鐘入睡延遲風險。守住睡前 1 小時護盾，隔天上課精神會明顯變好。
+            </p>
+          </article>
+
+          <article class="card">
+            <div class="card-header-left">
+              <div class="icon-badge navy">
+                <span class="material-symbols-outlined" aria-hidden="true">forum</span>
+              </div>
+              <h2 class="card-title">非衝突式溝通提示</h2>
+            </div>
+            <p id="reading-teen-prompt" class="card-body">
+              主動和家人分享本週報表，你可以這樣說：「我有把美妝穿搭、帶貨開箱、深夜高刺激影片過濾掉了，平日也控制在 68 分鐘左右，這週已經連續 4 天完成睡前放手機挑戰！」
+            </p>
+          </article>
+        </div>
+
+        <!-- Panel 2: 家長共讀卡 -->
+        <div role="tabpanel" id="panel-parent" aria-labelledby="tab-parent" tabindex="0" hidden class="reading-panel">
+          <article class="card">
+            <div class="card-header-left">
+              <div class="icon-badge teal">
+                <span class="material-symbols-outlined" aria-hidden="true">psychology</span>
+              </div>
+              <h2 class="card-title">理解青少年的多巴胺獎勵迴路</h2>
+            </div>
+            <p class="card-body">
+              12–15 歲大腦前額葉仍在發育，面對高刺激短影音容易進入被動滑行。協助孩子設定「內容黑名單」，比直接沒收手機更能培養長期自主力。
+            </p>
+          </article>
+
+          <article class="card">
+            <div class="card-header-left">
+              <div class="icon-badge red">
+                <span class="material-symbols-outlined" aria-hidden="true">bedtime</span>
+              </div>
+              <h2 class="card-title">睡前藍光與延遲 58 分鐘風險</h2>
+            </div>
+            <p class="card-body">
+              報表顯示孩子本週 <span id="reading-parent-bedtime" class="mono">23:00</span> 後仍有零星使用（累計 51 分鐘）。建議與孩子約定「客廳充電區」，在溫和鎖定啟動時一起把手機放房外。
+            </p>
+          </article>
+
+          <article class="card card-tertiary">
+            <div class="card-header-left">
+              <div class="icon-badge white">
+                <span class="material-symbols-outlined" aria-hidden="true">record_voice_over</span>
+              </div>
+              <h2 class="card-title">非衝突式溝通提示（本週建議）</h2>
+            </div>
+            <p id="reading-parent-prompt" class="card-body">
+              試著先肯定孩子已連續 4 天完成睡前挑戰，再一起討論：「我發現週末比平日多滑了 47 分鐘，我們週末可以一起安排什麼好玩的活動嗎？」
+            </p>
+          </article>
+        </div>
+
+        <!-- Export Report Buttons -->
+        <div class="export-group">
+          <button id="export-csv-btn" type="button" class="btn btn-primary btn-full">
+            <span class="material-symbols-outlined" aria-hidden="true">ios_share</span>
+            <span>匯出本週自主調節報表</span>
+          </button>
+          <button id="export-txt-btn" type="button" class="btn btn-secondary btn-full btn-sm">
+            <span class="material-symbols-outlined" style="font-size:18px;" aria-hidden="true">description</span>
+            <span>另存親子共讀文字摘要 (.txt)</span>
+          </button>
+
+          <div id="export-toast" class="export-toast" hidden role="status" aria-live="polite">
+            <span class="material-symbols-outlined" style="font-size:18px;" aria-hidden="true">check_circle</span>
+            <span id="export-toast-text">已整理本週自主調節摘要，並開始下載報表檔案。</span>
+          </div>
+        </div>
+
+        <!-- Subtle Demo Reset Bar for Live Presentations -->
+        <div class="demo-reset-bar">
+          <span class="demo-reset-note">上台示範用（清除 localStorage 並還原初始狀態）</span>
+          <button id="reset-demo-btn" type="button" class="btn-link">重設 Demo 狀態</button>
+        </div>
+      </section>
+
+    </main>
+
+    <!-- Bottom Navigation Bar -->
+    <nav class="bottom-nav" aria-label="主導覽列">
+      <button type="button" class="nav-item" data-nav="analytics" aria-current="page">
+        <span class="material-symbols-outlined" aria-hidden="true">analytics</span>
+        <span>分析</span>
+      </button>
+      <button type="button" class="nav-item" data-nav="filter">
+        <span class="material-symbols-outlined" aria-hidden="true">filter_alt</span>
+        <span>過濾</span>
+      </button>
+      <button type="button" class="nav-item" data-nav="shield">
+        <span class="material-symbols-outlined" aria-hidden="true">shield_moon</span>
+        <span>護盾</span>
+      </button>
+      <button type="button" class="nav-item" data-nav="reading">
+        <span class="material-symbols-outlined" aria-hidden="true">menu_book</span>
+        <span>共讀</span>
+      </button>
+    </nav>
+
+  </div>
+
+  <!-- ======================================================================
+       Page 4: Fullscreen Gentle Lock Overlay (outside #app-shell!)
+       ====================================================================== -->
+  <div id="lock-overlay" class="lock-overlay" hidden role="dialog" aria-modal="true" aria-labelledby="lock-title">
+    <div class="lock-container">
+      <div class="lock-topbar">
+        <span class="lock-badge">
+          <span class="material-symbols-outlined" style="font-size:15px;" aria-hidden="true">shield_moon</span>
+          <span>睡前溫和鎖定遮罩</span>
+        </span>
+        <button id="lock-close-btn" type="button" class="lock-close-btn">
+          <span>結束預覽</span>
+          <span class="material-symbols-outlined" style="font-size:15px;" aria-hidden="true">close</span>
+        </button>
+      </div>
+
+      <!-- State A: Default Prompt -->
+      <div id="lock-state-prompt" class="lock-state-view">
+        <div class="lock-hero">
+          <div class="lock-moon-ring" aria-hidden="true">
+            <span class="material-symbols-outlined">bedtime</span>
+          </div>
+          <div id="lock-time-display" class="lock-time">23:00</div>
+          <h2 id="lock-title" class="lock-title">今天滑到這裡剛剛好</h2>
+          <p class="lock-desc">
+            睡前 1 小時放下手機，能避開平均 58 分鐘的入睡延遲風險。明天精神飽滿，才是真正的自由。
+          </p>
+        </div>
+
+        <div class="lock-info-card">
+          <div class="lock-info-row">
+            <span>延遲入睡風險提醒</span>
+            <strong>+58 分鐘</strong>
+          </div>
+          <div class="lock-info-row">
+            <span>目前連續睡前挑戰</span>
+            <strong id="lock-streak-display">4 天</strong>
+          </div>
+        </div>
+
+        <div class="lock-actions">
+          <button id="lock-sleep-btn" type="button" class="lock-btn-primary">
+            <span class="material-symbols-outlined" aria-hidden="true">hotel</span>
+            <span>好，我去放手機睡覺</span>
+          </button>
+          <button id="lock-buffer-btn" type="button" class="lock-btn-secondary">
+            <span class="material-symbols-outlined" aria-hidden="true">timer</span>
+            <span>再給我 5 分鐘緩衝</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- State B: 5-Minute Buffer Countdown -->
+      <div id="lock-state-buffer" class="lock-state-view" hidden>
+        <div class="lock-hero">
+          <h2 class="lock-title">溫和緩衝進行中</h2>
+          <p class="lock-desc">
+            把這支影片看完就準備收手機囉。時間歸零時會再次溫柔提醒你。
+          </p>
+        </div>
+
+        <div class="buffer-timer-box">
+          <span class="buffer-label">剩餘緩衝時間</span>
+          <div id="buffer-countdown-display" class="buffer-countdown">05:00</div>
+          <div class="buffer-progress-track">
+            <div id="buffer-progress-bar" class="buffer-progress-bar"></div>
+          </div>
+        </div>
+
+        <div class="lock-actions">
+          <button id="buffer-sleep-now-btn" type="button" class="lock-btn-primary">
+            <span class="material-symbols-outlined" aria-hidden="true">hotel</span>
+            <span>現在就去放手機睡覺</span>
+          </button>
+          <button id="buffer-minimize-btn" type="button" class="lock-btn-secondary">
+            <span class="material-symbols-outlined" aria-hidden="true">expand_more</span>
+            <span>縮小返回 App（頂部顯示倒數）</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- State C: Encouragement Completed -->
+      <div id="lock-state-done" class="lock-state-view" hidden>
+        <div class="lock-hero">
+          <div class="lock-moon-ring" aria-hidden="true">
+            <span class="material-symbols-outlined" style="color:#A8F0E8;">task_alt</span>
+          </div>
+          <h2 class="lock-title">太棒了，今晚你守住了大腦！</h2>
+        </div>
+
+        <div class="lock-done-banner">
+          <p>
+            把手機放到房外充電區，深呼吸 3 次。你剛為明天的自己多存下了約 <strong>58 分鐘</strong> 的高品質睡眠。
+          </p>
+          <p id="lock-done-streak-note" style="font-weight:700;color:#FDE7B0;">
+            晚安！目前連續挑戰：4 天
+          </p>
+        </div>
+
+        <div class="lock-actions">
+          <button id="lock-done-record-btn" type="button" class="lock-btn-primary">
+            <span class="material-symbols-outlined" aria-hidden="true">emoji_events</span>
+            <span>紀錄今晚挑戰 +1 天並返回</span>
+          </button>
+          <button id="lock-done-return-btn" type="button" class="lock-btn-secondary">
+            <span>僅關閉遮罩返回護盾頁</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+</body>
+</html>
