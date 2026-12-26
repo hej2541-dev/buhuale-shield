@@ -196,6 +196,20 @@
     return `${mm}/${dd} ${formatTimeHM(now)}`;
   }
 
+  function calcPct(numerator, denominator) {
+    if (!denominator || numerator <= 0) {
+      return { raw: 0, text: '0%' };
+    }
+    const raw = (numerator / denominator) * 100;
+    if (raw > 0 && raw < 1) {
+      const oneDec = Math.round(raw * 10) / 10;
+      if (oneDec === 0) return { raw, text: '<0.1%' };
+      if (oneDec >= 1) return { raw, text: '1%' };
+      return { raw, text: `${oneDec.toFixed(1)}%` };
+    }
+    return { raw, text: `${Math.round(raw)}%` };
+  }
+
   // ========================================================================
   // Google Takeout YouTube History Parser (100% client-side)
   // ========================================================================
@@ -208,6 +222,12 @@
   }
 
   function isRemovedOrInvalidEntry(entry, cleanedTitle) {
+    const rawTitle = typeof entry.title === 'string' ? entry.title.trim() : '';
+    // Exclude YouTube search history entries
+    if (/^(Searched for\s+|搜尋了\s*)/i.test(rawTitle)) return true;
+    if (typeof entry.titleUrl === 'string' && entry.titleUrl.toLowerCase().includes('/results?search_query=')) {
+      return true;
+    }
     if (!cleanedTitle) return true;
     const lower = cleanedTitle.toLowerCase();
     if (lower.startsWith('http://') || lower.startsWith('https://')) return true;
@@ -400,7 +420,7 @@
       importBar.classList.add('is-loaded');
       importIcon.textContent = 'check_circle';
       importTitle.textContent = `已載入本機 YouTube 紀錄（${takeoutData.totalCount} 筆）`;
-      importDesc.textContent = `範圍：最近 90 天內（最多 1,000 筆）· 已略過 ${takeoutData.skippedCount} 筆無效／已移除項目。`;
+      importDesc.textContent = `範圍：最近 90 天內（最多 1,000 筆）· 已略過 ${takeoutData.skippedCount} 筆搜尋／無效／已移除項目。`;
       importBtnLabel.textContent = '重新匯入 (.json)';
       revertBtn.hidden = false;
     } else {
@@ -589,6 +609,7 @@
     const weekdayLogs = appData.dailyLogs.filter((d) => !d.isWeekend);
     const overLimitWeekdays = weekdayLogs.filter((d) => d.totalMinutes > state.dailyLimitMinutes).length;
 
+    document.getElementById('title-analytics').textContent = '本週觀看分析';
     document.getElementById('analytics-week-range').textContent = meta.weekRange;
     document.getElementById('analytics-source-label').textContent = '預設範例資料（未匯入本機紀錄）';
 
@@ -626,17 +647,17 @@
 
     const limit = Math.max(1, state.dailyLimitMinutes);
     const totalWeekly = Math.max(1, meta.totalWeeklyMinutes);
-    const weekdayPct = Math.round((meta.weekdayAvgMinutes / limit) * 100);
-    const weekendPct = Math.round((meta.weekendAvgMinutes / limit) * 100);
+    const weekdayPct = calcPct(meta.weekdayAvgMinutes, limit);
+    const weekendPct = calcPct(meta.weekendAvgMinutes, limit);
     const blockedMinutes = appData.categorySummary
       .filter((c) => state.blacklistedCategories.includes(c.category))
       .reduce((sum, c) => sum + c.minutes, 0);
-    const filterPct = Math.round((blockedMinutes / totalWeekly) * 100);
+    const filterPct = calcPct(blockedMinutes, totalWeekly);
 
-    setProgressRow(1, '平日平均佔每日上限', weekdayPct, weekdayPct > 100 ? 'is-red' : 'is-teal',
-      `平日平均 ${meta.weekdayAvgMinutes} 分 / 每日上限 ${limit} 分${weekdayPct > 100 ? '（已超過上限）' : '（在自主範圍內）'}`);
-    setProgressRow(2, '週末平均佔每日上限', weekendPct, weekendPct > 100 ? 'is-red' : 'is-amber',
-      `週末平均 ${meta.weekendAvgMinutes} 分 / 每日上限 ${limit} 分${weekendPct > 100 ? `（超出 ${meta.weekendAvgMinutes - limit} 分）` : '（在自主範圍內）'}`);
+    setProgressRow(1, '平日平均佔每日上限', weekdayPct, weekdayPct.raw > 100 ? 'is-red' : 'is-teal',
+      `平日平均 ${meta.weekdayAvgMinutes} 分 / 每日上限 ${limit} 分${weekdayPct.raw > 100 ? '（已超過上限）' : '（在自主範圍內）'}`);
+    setProgressRow(2, '週末平均佔每日上限', weekendPct, weekendPct.raw > 100 ? 'is-red' : 'is-amber',
+      `週末平均 ${meta.weekendAvgMinutes} 分 / 每日上限 ${limit} 分${weekendPct.raw > 100 ? `（超出 ${meta.weekendAvgMinutes - limit} 分）` : '（在自主範圍內）'}`);
     setProgressRow(3, '已啟用黑名單可攔截時長', filterPct, 'is-teal',
       `目前黑名單可攔截 ${blockedMinutes} 分 / 本週總時長 ${totalWeekly} 分（已選 ${state.blacklistedCategories.length} 類）`);
 
@@ -665,10 +686,11 @@
     const td = takeoutData;
     const matchStats = computeRecordBlacklistMatches();
     const total = Math.max(1, td.totalCount);
-    const latePct = Math.round((td.lateNightCount / total) * 100);
-    const shortsPct = Math.round((td.shortsCount / total) * 100);
-    const hitPct = Math.round((matchStats.matchedCount / total) * 100);
+    const latePct = calcPct(td.lateNightCount, total);
+    const shortsPct = calcPct(td.shortsCount, total);
+    const hitPct = calcPct(matchStats.matchedCount, total);
 
+    document.getElementById('title-analytics').textContent = '近期觀看分析';
     document.getElementById('analytics-week-range').textContent = td.rangeLabel;
     document.getElementById('analytics-source-label').textContent = '本機 YouTube 紀錄（以支數誠實統計，不含觀看秒數）';
 
@@ -688,12 +710,12 @@
     document.getElementById('kpi-3-label').textContent = '23:00–05:00 活躍';
     document.getElementById('kpi-3-value').textContent = String(td.lateNightCount);
     document.getElementById('kpi-3-unit').textContent = '支';
-    document.getElementById('kpi-3-note').textContent = `佔近期觀看 ${latePct}%`;
+    document.getElementById('kpi-3-note').textContent = `佔近期觀看 ${latePct.text}`;
 
     document.getElementById('kpi-4-label').textContent = '命中黑名單';
     document.getElementById('kpi-4-value').textContent = String(matchStats.matchedCount);
     document.getElementById('kpi-4-unit').textContent = '支';
-    document.getElementById('kpi-4-note').textContent = `佔近期觀看 ${hitPct}%（可至過濾頁檢視）`;
+    document.getElementById('kpi-4-note').textContent = `佔近期觀看 ${hitPct.text}（可至過濾頁檢視）`;
 
     // Risk Banner
     document.getElementById('risk-banner-text').innerHTML =
@@ -703,11 +725,11 @@
     document.getElementById('progress-card-title').textContent = '本機紀錄結構佔比';
     document.getElementById('progress-card-subtitle').textContent = '依 Google Takeout 原始時間戳與標題關鍵字計算';
 
-    setProgressRow(1, '深夜 23:00–05:00 活躍佔比', latePct, latePct >= 20 ? 'is-red' : 'is-amber',
+    setProgressRow(1, '深夜 23:00–05:00 活躍佔比', latePct, latePct.raw >= 20 ? 'is-red' : 'is-amber',
       `${td.lateNightCount} 支 / ${td.totalCount} 支（Takeout 不含觀看時長）`);
     setProgressRow(2, '疑似 Shorts 影片佔比', shortsPct, 'is-amber',
       `${td.shortsCount} 支 / ${td.totalCount} 支（依 #shorts / /shorts/ 粗略標記）`);
-    setProgressRow(3, '命中黑名單關鍵字佔比', hitPct, hitPct >= 30 ? 'is-red' : 'is-teal',
+    setProgressRow(3, '命中黑名單關鍵字佔比', hitPct, hitPct.raw >= 30 ? 'is-red' : 'is-teal',
       `${matchStats.matchedCount} 支 / ${td.totalCount} 支（依目前 ${state.blacklistedCategories.length} 類與 ${state.customKeywords.length} 個關鍵字）`);
 
     // Charts Metadata
@@ -731,13 +753,16 @@
     renderChartsTakeout();
   }
 
-  function setProgressRow(idx, label, pct, toneClass, detail) {
+  function setProgressRow(idx, label, pctObj, toneClass, detail) {
     document.getElementById(`progress-${idx}-label`).textContent = label;
     const pctEl = document.getElementById(`progress-${idx}-pct`);
     const barEl = document.getElementById(`progress-${idx}-bar`);
-    pctEl.textContent = `${pct}%`;
+    const rawPct = typeof pctObj === 'object' ? pctObj.raw : Number(pctObj);
+    const pctText = typeof pctObj === 'object' ? pctObj.text : `${pctObj}%`;
+    const barWidth = rawPct > 0 ? Math.min(100, Math.max(1, rawPct)) : 0;
+    pctEl.textContent = pctText;
     pctEl.className = `progress-pct mono ${toneClass === 'is-red' ? 'is-red' : toneClass === 'is-amber' ? 'is-amber' : ''}`;
-    barEl.style.width = `${Math.min(100, Math.max(0, pct))}%`;
+    barEl.style.width = `${barWidth}%`;
     barEl.className = `progress-fill ${toneClass}`;
     document.getElementById(`progress-${idx}-detail`).textContent = detail;
   }
@@ -1168,12 +1193,12 @@
     if (!summaryEl || !listEl) return;
 
     const stats = computeRecordBlacklistMatches();
-    const pct = stats.totalRecords > 0 ? Math.round((stats.matchedCount / stats.totalRecords) * 100) : 0;
+    const pct = calcPct(stats.matchedCount, stats.totalRecords);
 
     subtitle.textContent = dataMode === 'takeout'
       ? `即時掃描本機匯入的 ${stats.totalRecords} 筆 YouTube 紀錄`
       : `即時掃描預設範例中的 ${stats.totalRecords} 筆 YouTube 紀錄`;
-    badge.textContent = `${stats.matchedCount} 支 (${pct}%)`;
+    badge.textContent = `${stats.matchedCount} 支 (${pct.text})`;
 
     if (stats.matchedCount === 0) {
       summaryEl.innerHTML = '目前規則未命中任何觀看紀錄。你可以勾選更多類別或新增關鍵字重新比對。';
@@ -1186,7 +1211,7 @@
     ).join('');
 
     summaryEl.innerHTML = `
-      <div>在 <strong>${stats.totalRecords}</strong> 支紀錄中共命中 <strong>${stats.matchedCount}</strong> 支（<strong>${pct}%</strong>），以下顯示前 ${Math.min(5, stats.matched.length)} 筆範例：</div>
+      <div>在 <strong>${stats.totalRecords}</strong> 支紀錄中共命中 <strong>${stats.matchedCount}</strong> 支（<strong>${pct.text}</strong>），以下顯示前 ${Math.min(5, stats.matched.length)} 筆範例：</div>
       <div class="match-rule-tags">${ruleTagsHtml}</div>
     `;
 
