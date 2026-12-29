@@ -140,8 +140,6 @@ code {
 
 /* ==========================================================================
    Full-Bleed Native App Shell (No desktop frame/shadow)
-   Note: .grayscale-mode is applied ONLY to #app-shell so #lock-overlay
-   (sibling element) keeps full color and intact position: fixed.
    ========================================================================== */
 .app-shell {
   width: 100%;
@@ -153,11 +151,6 @@ code {
   display: flex;
   flex-direction: column;
   position: relative;
-  transition: filter var(--t-surface);
-}
-
-.app-shell.grayscale-mode {
-  filter: grayscale(100%);
 }
 
 /* Header with Safe-Area Top Inset for iPhone Notch / Dynamic Island */
@@ -1547,43 +1540,60 @@ a.btn {
   color: var(--deep-navy);
 }
 
-/* Switch Toggle */
-.switch-row {
+/* Honest Scope & Platform Notes on Shield Page */
+.shield-honest-note,
+.shield-platform-note {
+  margin: 2px 0 0;
+  padding: 9px 11px;
+  border-radius: var(--radius-sm);
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-md);
+  align-items: flex-start;
+  gap: 6px;
+  font-size: 12px;
+  line-height: 1.5;
 }
 
-.switch-btn {
-  width: 54px;
-  height: 32px;
-  border-radius: var(--radius-full);
-  border: 0;
-  padding: 3px;
-  background-color: #CBD5DC;
-  position: relative;
-  flex-shrink: 0;
-  transition: background-color var(--t-fast);
+.shield-honest-note {
+  background-color: var(--surface-low);
+  color: var(--on-surface-variant);
 }
 
-.switch-btn[aria-checked="true"] {
-  background-color: var(--brand-teal);
+.shield-platform-note {
+  background-color: var(--secondary-container);
+  color: var(--deep-navy);
 }
 
-.switch-thumb {
-  display: block;
-  width: 26px;
-  height: 26px;
-  border-radius: var(--radius-full);
-  background-color: #FFFFFF;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.22);
-  transform: translateX(0);
-  transition: transform var(--t-fast);
+/* iOS / Android System Grayscale Guide */
+.os-guide-section {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
 }
 
-.switch-btn[aria-checked="true"] .switch-thumb {
-  transform: translateX(22px);
+.os-guide-title {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--deep-navy);
+}
+
+.os-guide-steps {
+  margin: 0;
+  padding-left: 18px;
+  font-size: 12.5px;
+  line-height: 1.65;
+  color: var(--on-surface-variant);
+}
+
+.os-guide-steps li + li {
+  margin-top: 4px;
+}
+
+.guide-utility-actions {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+  margin-top: 4px;
 }
 
 /* Sleep Streak Challenge Card */
@@ -2101,31 +2111,61 @@ a.btn {
   background-color: rgba(255, 255, 255, 0.08);
 }
 
-/* Buffer Countdown */
-.buffer-timer-box {
-  background-color: var(--lock-surface-elevated);
-  border: 1px solid rgba(253, 231, 176, 0.35);
-  border-radius: var(--radius-xl);
-  padding: 20px 16px;
-  text-align: center;
+/* 60s Slow Breathing Cooldown Visual */
+.breath-visual {
+  width: 196px;
+  height: 196px;
+  margin: 6px auto 4px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.breath-circle {
+  width: 152px;
+  height: 152px;
+  border-radius: var(--radius-full);
+  background: radial-gradient(circle at center, rgba(30, 127, 127, 0.85) 0%, rgba(22, 78, 80, 0.95) 100%);
+  border: 2px solid rgba(224, 242, 242, 0.5);
+  box-shadow: 0 0 0 14px rgba(224, 242, 242, 0.08);
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  transition: transform 3.6s ease-in-out, box-shadow 3.6s ease-in-out, border-color 1s ease;
 }
 
-.buffer-label {
-  font-size: 13px;
-  font-weight: 600;
-  color: #FDE7B0;
+.breath-circle.phase-inhale {
+  transform: scale(1.18);
+  border-color: rgba(253, 231, 176, 0.85);
+  box-shadow: 0 0 0 22px rgba(253, 231, 176, 0.14);
 }
 
-.buffer-countdown {
-  font-family: var(--font-mono);
-  font-size: 48px;
+.breath-circle.phase-hold {
+  transform: scale(1.18);
+  border-color: rgba(168, 240, 232, 0.9);
+  box-shadow: 0 0 0 26px rgba(168, 240, 232, 0.14);
+}
+
+.breath-circle.phase-exhale {
+  transform: scale(0.92);
+  border-color: rgba(184, 218, 218, 0.45);
+  box-shadow: 0 0 0 8px rgba(184, 218, 218, 0.06);
+}
+
+.breath-countdown {
+  font-size: 36px;
   font-weight: 700;
   line-height: 1;
-  letter-spacing: -1px;
   color: #FFFFFF;
+}
+
+.breath-phase-text {
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.5px;
+  color: #FDE7B0;
 }
 
 .buffer-progress-track {

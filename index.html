@@ -22,7 +22,7 @@
   <script src="./app.js" defer></script>
 </head>
 <body>
-  <!-- App Shell (#app-shell receives .grayscale-mode so #lock-overlay stays colored and fixed) -->
+  <!-- App Shell -->
   <div id="app-shell" class="app-shell">
 
     <!-- Shared Sticky Header -->
@@ -37,10 +37,6 @@
         </div>
       </div>
       <div class="header-pills">
-        <button id="header-buffer-pill" type="button" class="status-pill is-buffer" hidden aria-label="返回 5 分鐘緩衝倒數">
-          <span class="material-symbols-outlined" aria-hidden="true">timer</span>
-          <span id="header-buffer-text" class="mono">05:00</span>
-        </button>
         <div id="header-status-pill" class="status-pill is-idle" aria-live="polite">
           <span id="header-status-icon" class="material-symbols-outlined" aria-hidden="true">cloud_off</span>
           <span id="header-status-text">未匯入</span>
@@ -549,9 +545,13 @@
             <span>120m</span>
             <span>150m</span>
           </div>
+          <p class="shield-honest-note">
+            <span class="material-symbols-outlined" style="font-size:15px;flex-shrink:0;" aria-hidden="true">info</span>
+            <span>個人自律目標（手動對照，不會自動同步扣除 YouTube 次數）</span>
+          </p>
         </article>
 
-        <!-- Bedtime Time Card -->
+        <!-- Bedtime Time & Enter Cooldown Card -->
         <article class="card">
           <div class="card-header">
             <div class="card-header-left">
@@ -576,32 +576,71 @@
             <label for="bedtime-input" class="field-label">自訂啟動時間</label>
             <input id="bedtime-input" type="time" class="time-input" value="23:00">
           </div>
+
+          <p class="shield-platform-note">
+            <span class="material-symbols-outlined" style="font-size:15px;flex-shrink:0;" aria-hidden="true">devices</span>
+            <span>電腦版搭配 Chrome 擴充會於此時自動鎖定網頁版 YouTube；手機網頁版提供睡前儀式提醒</span>
+          </p>
+
+          <button id="preview-lock-btn" type="button" class="btn btn-navy btn-full">
+            <span class="material-symbols-outlined" aria-hidden="true">self_improvement</span>
+            <span id="preview-lock-btn-text">立即進入睡前護盾</span>
+          </button>
         </article>
 
-        <!-- Grayscale & Enter Shield Card -->
-        <article class="card">
-          <div class="switch-row">
+        <!-- Real System Grayscale / Bedtime Mode Guide Card -->
+        <details id="system-grayscale-guide" class="card collapsible-card">
+          <summary class="collapsible-summary">
             <div class="card-header-left">
               <div class="icon-badge amber">
                 <span class="material-symbols-outlined" aria-hidden="true">contrast</span>
               </div>
               <div>
-                <h2 class="card-title">灰階冷靜模式</h2>
-                <p class="card-subtitle">降低介面色彩刺激，減少連續滑 Shorts 的衝動</p>
+                <h2 class="card-title">如何開啟手機整機灰階／睡前模式</h2>
+                <p class="card-subtitle">iOS／Android 系統層步驟＋睡前提醒工具</p>
               </div>
             </div>
-            <button id="grayscale-switch" type="button" role="switch" aria-checked="false" aria-label="切換灰階冷靜模式" class="switch-btn">
-              <span class="switch-thumb"></span>
-            </button>
+            <span class="material-symbols-outlined collapsible-chevron" aria-hidden="true">expand_more</span>
+          </summary>
+
+          <div class="collapsible-body">
+            <div class="os-guide-section">
+              <h3 class="os-guide-title">iOS（iPhone / iPad）</h3>
+              <ol class="os-guide-steps">
+                <li>打開「設定」→「輔助使用」→「顯示與文字大小」→「顏色濾鏡」→ 開啟並選 <strong>灰階</strong>。</li>
+                <li>（推薦）「設定」→「輔助使用」→「輔助使用快速鍵」勾選「顏色濾鏡」，睡前連按側邊鍵 3 下即可一鍵切換整機灰階。</li>
+                <li>搭配「健康」→「睡眠」排程設定就寢時間，睡前 1 小時自動開啟「睡眠專注模式」。</li>
+              </ol>
+            </div>
+
+            <div class="os-guide-section">
+              <h3 class="os-guide-title">Android</h3>
+              <ol class="os-guide-steps">
+                <li>打開「設定」→「數位健康與家長監護」→「就寢模式」。</li>
+                <li>設定開始／結束時間，並在「自訂」中勾選 <strong>灰階</strong> 與「零打擾」。</li>
+                <li>也可把「就寢模式」加到下拉快捷列，睡前 1 小時手動點一下即可全機降彩。</li>
+              </ol>
+            </div>
+
+            <div class="guide-utility-actions">
+              <button id="download-ics-btn" type="button" class="btn btn-primary btn-sm btn-full">
+                <span class="material-symbols-outlined" style="font-size:18px;" aria-hidden="true">event</span>
+                <span>下載 .ics 睡前日曆提醒</span>
+              </button>
+              <button id="copy-reminder-btn" type="button" class="btn btn-secondary btn-sm btn-full">
+                <span class="material-symbols-outlined" style="font-size:18px;" aria-hidden="true">content_copy</span>
+                <span>複製睡前提醒文字</span>
+              </button>
+            </div>
+
+            <div id="shield-tool-toast" class="export-toast" hidden role="status" aria-live="polite">
+              <span class="material-symbols-outlined" style="font-size:18px;" aria-hidden="true">check_circle</span>
+              <span id="shield-tool-toast-text"></span>
+            </div>
           </div>
+        </details>
 
-          <button id="preview-lock-btn" type="button" class="btn btn-navy btn-full">
-            <span class="material-symbols-outlined" aria-hidden="true">shield_moon</span>
-            <span id="preview-lock-btn-text">立即進入睡前護盾</span>
-          </button>
-        </article>
-
-        <!-- Sleep Challenge Streak Card -->
+        <!-- Sleep Challenge Streak Card (Real local check-ins starting at 0) -->
         <article class="card streak-card">
           <div class="card-header">
             <div class="card-header-left">
@@ -610,15 +649,15 @@
               </div>
               <div>
                 <h2 class="card-title">今晚睡眠挑戰</h2>
-                <p class="card-subtitle">紀錄僅保存於本機裝置</p>
+                <p class="card-subtitle">依本機真實打卡紀錄計算（預設 0 天）</p>
               </div>
             </div>
-            <span class="badge teal">連續紀錄</span>
+            <span id="streak-status-badge" class="badge muted">尚未打卡</span>
           </div>
 
           <div class="streak-display">
             <div class="streak-number-box">
-              <span id="streak-days-value" class="streak-number">4</span>
+              <span id="streak-days-value" class="streak-number">0</span>
               <span class="streak-unit">天連續達成</span>
             </div>
             <span class="badge amber">目標 7 天</span>
@@ -628,7 +667,7 @@
 
           <button id="start-challenge-btn" type="button" class="btn btn-primary btn-full">
             <span class="material-symbols-outlined" aria-hidden="true">hotel</span>
-            <span>手機已放房外，開始今晚睡眠挑戰</span>
+            <span id="start-challenge-btn-text">手機已放房外，完成今日打卡</span>
           </button>
 
           <div id="challenge-feedback" class="challenge-feedback" hidden role="status" aria-live="polite">
@@ -637,7 +676,7 @@
           </div>
 
           <div class="streak-footer">
-            <span id="streak-last-saved" class="section-meta">上次紀錄：尚未更新</span>
+            <span id="streak-last-saved" class="section-meta">尚未打卡（完成今日打卡即開始累計）</span>
           </div>
         </article>
       </section>
@@ -695,7 +734,7 @@
               <h2 class="card-title">非衝突式溝通提示</h2>
             </div>
             <p id="reading-teen-prompt" class="card-body">
-              主動和家人分享本週報表，你可以這樣說：「我有把美妝穿搭、帶貨開箱、深夜高刺激影片過濾掉了，也持續練習睡前 1 小時把手機放房外，已經連續 4 天達成！」
+              主動和家人分享本週報表，你可以這樣說：「我有把美妝穿搭、帶貨開箱、深夜高刺激影片過濾掉了，今天也想開始睡前 1 小時把手機放房外的挑戰！」
             </p>
           </article>
         </div>
@@ -734,7 +773,7 @@
               <h2 class="card-title">非衝突式溝通提示（本週建議）</h2>
             </div>
             <p id="reading-parent-prompt" class="card-body">
-              試著先肯定孩子已連續 4 天完成睡前挑戰，再一起討論：「我發現週末比平日看更多 YouTube，我們週末可以一起安排什麼好玩的活動嗎？」
+              試著先用好奇取代責備，和孩子一起討論：「週末比平日看更多 YouTube，我們週末可以一起安排什麼好玩的活動嗎？」
             </p>
           </article>
         </div>
@@ -788,87 +827,65 @@
   </div>
 
   <!-- ======================================================================
-       Page 4: Fullscreen Gentle Lock Overlay (outside #app-shell!)
+       Page 4: Fullscreen 60s Breathing Cooldown Overlay
        ====================================================================== -->
   <div id="lock-overlay" class="lock-overlay" hidden role="dialog" aria-modal="true" aria-labelledby="lock-title">
     <div class="lock-container">
       <div class="lock-topbar">
         <span class="lock-badge">
-          <span class="material-symbols-outlined" style="font-size:15px;" aria-hidden="true">shield_moon</span>
-          <span>YouTube / Shorts 睡前護盾</span>
+          <span class="material-symbols-outlined" style="font-size:15px;" aria-hidden="true">self_improvement</span>
+          <span>60 秒慢呼吸降溫</span>
         </span>
         <button id="lock-close-btn" type="button" class="lock-close-btn">
-          <span>暫時返回</span>
+          <span>隨時結束</span>
           <span class="material-symbols-outlined" style="font-size:15px;" aria-hidden="true">close</span>
         </button>
       </div>
 
-      <!-- State A: Default Prompt -->
-      <div id="lock-state-prompt" class="lock-state-view">
+      <!-- State A: 60-Second Slow Breathing Cooldown -->
+      <div id="lock-state-breathing" class="lock-state-view">
         <div class="lock-hero">
-          <div class="lock-moon-ring" aria-hidden="true">
-            <span class="material-symbols-outlined">bedtime</span>
-          </div>
-          <div id="lock-time-display" class="lock-time">23:00</div>
-          <h2 id="lock-title" class="lock-title">今天滑到這裡剛剛好</h2>
+          <h2 id="lock-title" class="lock-title">慢下來，讓大腦準備睡覺</h2>
           <p class="lock-desc">
-            睡前 1 小時放下 YouTube / Shorts，能避開平均 58 分鐘的入睡延遲風險。明天精神飽滿，才是真正的自由。
+            跟著圓圈呼吸 60 秒，先離開高刺激的 YouTube / Shorts，再把手機放到房外充電。
           </p>
+
+          <div class="breath-visual" aria-hidden="true">
+            <div id="breath-circle" class="breath-circle phase-inhale">
+              <div id="breath-countdown-display" class="breath-countdown mono">01:00</div>
+              <div id="breath-phase-text" class="breath-phase-text">緩慢吸氣</div>
+            </div>
+          </div>
+
+          <div class="buffer-progress-track">
+            <div id="breath-progress-bar" class="buffer-progress-bar"></div>
+          </div>
         </div>
 
         <div class="lock-info-card">
           <div class="lock-info-row">
-            <span>延遲入睡風險提醒</span>
-            <strong>+58 分鐘</strong>
+            <span>設定睡前提醒時間</span>
+            <strong id="lock-time-display">23:00</strong>
           </div>
           <div class="lock-info-row">
-            <span>目前連續睡前挑戰</span>
-            <strong id="lock-streak-display">4 天</strong>
+            <span>目前連續打卡紀錄</span>
+            <strong id="lock-streak-display">0 天</strong>
           </div>
         </div>
 
         <div class="lock-actions">
-          <button id="lock-sleep-btn" type="button" class="lock-btn-primary">
+          <button id="lock-checkin-btn" type="button" class="lock-btn-primary">
             <span class="material-symbols-outlined" aria-hidden="true">hotel</span>
-            <span>好，我去放手機睡覺</span>
+            <span>我已準備把手機放房外，完成今日打卡</span>
           </button>
-          <button id="lock-buffer-btn" type="button" class="lock-btn-secondary">
-            <span class="material-symbols-outlined" aria-hidden="true">timer</span>
-            <span>再給我 5 分鐘緩衝</span>
+          <button id="breath-restart-btn" type="button" class="lock-btn-secondary">
+            <span class="material-symbols-outlined" aria-hidden="true">replay</span>
+            <span>重新計時 60 秒</span>
           </button>
         </div>
       </div>
 
-      <!-- State B: 5-Minute Buffer Countdown -->
-      <div id="lock-state-buffer" class="lock-state-view" hidden>
-        <div class="lock-hero">
-          <h2 class="lock-title">溫和緩衝進行中</h2>
-          <p class="lock-desc">
-            把這支 YouTube 影片看完就準備收手機囉。時間歸零時會再次溫柔提醒你。
-          </p>
-        </div>
-
-        <div class="buffer-timer-box">
-          <span class="buffer-label">剩餘緩衝時間</span>
-          <div id="buffer-countdown-display" class="buffer-countdown">05:00</div>
-          <div class="buffer-progress-track">
-            <div id="buffer-progress-bar" class="buffer-progress-bar"></div>
-          </div>
-        </div>
-
-        <div class="lock-actions">
-          <button id="buffer-sleep-now-btn" type="button" class="lock-btn-primary">
-            <span class="material-symbols-outlined" aria-hidden="true">hotel</span>
-            <span>現在就去放手機睡覺</span>
-          </button>
-          <button id="buffer-minimize-btn" type="button" class="lock-btn-secondary">
-            <span class="material-symbols-outlined" aria-hidden="true">expand_more</span>
-            <span>縮小返回 App（頂部顯示倒數）</span>
-          </button>
-        </div>
-      </div>
-
-      <!-- State C: Encouragement Completed -->
+      <!-- State B: Check-in Completed -->
       <div id="lock-state-done" class="lock-state-view" hidden>
         <div class="lock-hero">
           <div class="lock-moon-ring" aria-hidden="true">
@@ -879,19 +896,15 @@
 
         <div class="lock-done-banner">
           <p>
-            把手機放到房外充電區，深呼吸 3 次。你剛為明天的自己多存下了約 <strong>58 分鐘</strong> 的高品質睡眠。
+            把手機放到房外充電區，避開睡前 1 小時平均 <strong>58 分鐘</strong> 的入睡延遲風險，安心睡個好覺。
           </p>
           <p id="lock-done-streak-note" style="font-weight:700;color:#FDE7B0;">
-            晚安！目前連續挑戰：4 天
+            晚安！目前連續打卡：1 天
           </p>
         </div>
 
         <div class="lock-actions">
-          <button id="lock-done-record-btn" type="button" class="lock-btn-primary">
-            <span class="material-symbols-outlined" aria-hidden="true">emoji_events</span>
-            <span>紀錄今晚挑戰 +1 天並返回</span>
-          </button>
-          <button id="lock-done-return-btn" type="button" class="lock-btn-secondary">
+          <button id="lock-done-return-btn" type="button" class="lock-btn-primary">
             <span>返回護盾頁</span>
           </button>
         </div>

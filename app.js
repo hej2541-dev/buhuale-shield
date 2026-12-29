@@ -7,8 +7,8 @@
 (function () {
   'use strict';
 
-  const STORAGE_KEY = 'buhuale_shield_state_v1';
-  const BUFFER_DURATION_SEC = 5 * 60;
+  const STORAGE_KEY = 'buhuale_shield_state_v2';
+  const BREATH_DURATION_SEC = 60;
   const RANGE_LABELS = {
     '30d': '最近 30 天',
     '90d': '最近 90 天',
@@ -92,8 +92,7 @@
     dailyLimitMinutes: 75,
     dailyVideoGoal: 20,
     bedtime: '23:00',
-    grayscaleEnabled: false,
-    streakDays: 4,
+    checkInDates: [],
     lastChallengeAt: null
   };
 
@@ -108,13 +107,58 @@
   let currentSampleIndex = 0;
   let categoryChart = null;
   let trendChart = null;
-  let bufferTimerId = null;
-  let bufferRemainingSec = 0;
-  let challengeCompletedInModal = false;
+  let breathTimerId = null;
+  let breathRemainingSec = BREATH_DURATION_SEC;
 
   // ========================================================================
-  // State Persistence
+  // State Persistence (Real local check-ins, starts at 0 days)
   // ========================================================================
+  function formatLocalYMD(dateObj) {
+    const y = dateObj.getFullYear();
+    const m = String(dateObj.getMonth() + 1).padStart(2, '0');
+    const d = String(dateObj.getDate()).padStart(2, '0');
+    return `${y}-${m}-${d}`;
+  }
+
+  function sanitizeCheckInDates(arr) {
+    if (!Array.isArray(arr)) return [];
+    const unique = new Set();
+    arr.forEach((d) => {
+      if (typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d)) unique.add(d);
+    });
+    return Array.from(unique).sort();
+  }
+
+  function computeCheckInStreak(dates) {
+    const set = new Set(sanitizeCheckInDates(dates));
+    if (set.size === 0) return 0;
+
+    const cursor = new Date();
+    cursor.setHours(0, 0, 0, 0);
+    const todayStr = formatLocalYMD(cursor);
+
+    // If user hasn't checked in today, allow streak to continue from yesterday
+    if (!set.has(todayStr)) {
+      cursor.setDate(cursor.getDate() - 1);
+      if (!set.has(formatLocalYMD(cursor))) return 0;
+    }
+
+    let streak = 0;
+    while (set.has(formatLocalYMD(cursor))) {
+      streak += 1;
+      cursor.setDate(cursor.getDate() - 1);
+    }
+    return streak;
+  }
+
+  function hasCheckedInToday() {
+    return state.checkInDates.includes(formatLocalYMD(new Date()));
+  }
+
+  function getCurrentStreak() {
+    return computeCheckInStreak(state.checkInDates);
+  }
+
   function loadState() {
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
@@ -132,8 +176,7 @@
         bedtime: typeof parsed.bedtime === 'string' && /^\d{2}:\d{2}$/.test(parsed.bedtime)
           ? parsed.bedtime
           : DEFAULT_STATE.bedtime,
-        grayscaleEnabled: Boolean(parsed.grayscaleEnabled),
-        streakDays: clampNumber(parsed.streakDays, 0, 999, DEFAULT_STATE.streakDays),
+        checkInDates: sanitizeCheckInDates(parsed.checkInDates),
         lastChallengeAt: typeof parsed.lastChallengeAt === 'string' ? parsed.lastChallengeAt : null
       };
     } catch (_err) {
@@ -148,8 +191,7 @@
       dailyLimitMinutes: DEFAULT_STATE.dailyLimitMinutes,
       dailyVideoGoal: DEFAULT_STATE.dailyVideoGoal,
       bedtime: DEFAULT_STATE.bedtime,
-      grayscaleEnabled: DEFAULT_STATE.grayscaleEnabled,
-      streakDays: DEFAULT_STATE.streakDays,
+      checkInDates: [],
       lastChallengeAt: null
     };
   }
@@ -765,7 +807,7 @@
     document.getElementById('chart-2-title').textContent = '每日觀看趨勢與深夜時長';
     document.getElementById('chart-2-subtitle').textContent = '對比每日總時長、23:00 後觀看與自主上限';
     document.getElementById('trend-chart-note').innerHTML =
-      `週四起連續 <strong id="analytics-streak-inline">${state.streakDays}</strong> 天達成睡前護盾挑戰，深夜觀看歸零。`;
+      `目前本機連續睡前打卡：<strong id="analytics-streak-inline">${getCurrentStreak()}</strong> 天（上方折線為範例趨勢，週四起深夜歸零）。`;
 
     document.getElementById('history-card-title').textContent = '近期觀看紀錄';
     document.getElementById('history-card-subtitle').textContent = '預設範例資料（顯示最新 8 筆）';
@@ -1481,7 +1523,7 @@
   }
 
   // ========================================================================
-  // Page 3: Bedtime Shield, Grayscale & Sleep Challenge
+  // Page 3: Bedtime Shield, System Grayscale Guide & Real Check-ins
   // ========================================================================
   function renderShieldPage() {
     const titleEl = document.getElementById('limit-card-title');
@@ -1514,32 +1556,44 @@
     }
 
     document.getElementById('bedtime-input').value = state.bedtime;
-    document.getElementById('preview-lock-btn-text').textContent = '立即進入睡前護盾';
     document.getElementById('lock-time-display').textContent = state.bedtime;
 
     document.querySelectorAll('.preset-btn').forEach((btn) => {
       btn.classList.toggle('is-active', btn.dataset.bedtime === state.bedtime);
     });
 
-    document.getElementById('app-shell').classList.toggle('grayscale-mode', state.grayscaleEnabled);
-    document.getElementById('grayscale-switch').setAttribute('aria-checked', String(state.grayscaleEnabled));
-
     renderStreakSection();
   }
 
   function renderStreakSection() {
-    document.getElementById('streak-days-value').textContent = String(state.streakDays);
-    document.getElementById('lock-streak-display').textContent = `${state.streakDays} 天`;
+    const streak = getCurrentStreak();
+    const checkedToday = hasCheckedInToday();
+    const totalCount = state.checkInDates.length;
+
+    document.getElementById('streak-days-value').textContent = String(streak);
+    document.getElementById('lock-streak-display').textContent = `${streak} 天`;
     const streakInline = document.getElementById('analytics-streak-inline');
-    if (streakInline) streakInline.textContent = String(state.streakDays);
+    if (streakInline) streakInline.textContent = String(streak);
+
+    const badge = document.getElementById('streak-status-badge');
+    const btnText = document.getElementById('start-challenge-btn-text');
+    if (checkedToday) {
+      badge.className = 'badge teal';
+      badge.textContent = '今日已打卡';
+      btnText.textContent = '今日已完成睡前放手機打卡';
+    } else {
+      badge.className = 'badge muted';
+      badge.textContent = streak > 0 ? '待今日打卡' : '尚未打卡';
+      btnText.textContent = '手機已放房外，完成今日打卡';
+    }
 
     document.getElementById('streak-last-saved').textContent = state.lastChallengeAt
-      ? `上次紀錄：${state.lastChallengeAt}`
-      : '上次紀錄：尚未更新';
+      ? `上次打卡：${state.lastChallengeAt}（累計 ${totalCount} 天）`
+      : '尚未打卡（完成今日打卡即開始累計）';
 
     const dotsContainer = document.getElementById('streak-dots');
     const dayLabels = ['D1', 'D2', 'D3', 'D4', 'D5', 'D6', 'D7'];
-    const completedInCycle = state.streakDays % 7 === 0 && state.streakDays > 0 ? 7 : state.streakDays % 7;
+    const completedInCycle = streak === 0 ? 0 : (streak % 7 === 0 ? 7 : streak % 7);
     dotsContainer.innerHTML = dayLabels.map((lbl, idx) => {
       const done = idx < completedInCycle;
       return `
@@ -1575,93 +1629,167 @@
     if (riskThreshold) riskThreshold.textContent = state.bedtime;
   }
 
-  function incrementSleepStreak(sourceNote) {
-    state.streakDays += 1;
-    state.lastChallengeAt = formatNowLabel();
-    saveState();
+  function completeTodayCheckIn(sourceNote) {
+    const todayStr = formatLocalYMD(new Date());
+    const alreadyDone = state.checkInDates.includes(todayStr);
+
+    if (!alreadyDone) {
+      state.checkInDates.push(todayStr);
+      state.checkInDates = sanitizeCheckInDates(state.checkInDates);
+      state.lastChallengeAt = formatNowLabel();
+      saveState();
+    }
+
+    const streak = getCurrentStreak();
     renderStreakSection();
     updateReadingDynamicText();
 
     const feedback = document.getElementById('challenge-feedback');
     const feedbackText = document.getElementById('challenge-feedback-text');
     feedback.hidden = false;
-    feedbackText.textContent = `${sourceNote}太棒了！連續睡前挑戰已累積第 ${state.streakDays} 天。`;
+    feedbackText.textContent = alreadyDone
+      ? `今天已完成打卡囉！目前連續睡前挑戰 ${streak} 天。`
+      : `${sourceNote}太棒了！已完成今日打卡，連續睡前挑戰累積 ${streak} 天。`;
+    return { alreadyDone, streak };
+  }
+
+  function showShieldToolToast(message) {
+    const toast = document.getElementById('shield-tool-toast');
+    document.getElementById('shield-tool-toast-text').textContent = message;
+    toast.hidden = false;
+  }
+
+  function downloadBedtimeIcs() {
+    const [hhStr, mmStr] = state.bedtime.split(':');
+    const hh = clampNumber(hhStr, 0, 23, 23);
+    const mm = clampNumber(mmStr, 0, 59, 0);
+
+    const start = new Date();
+    start.setHours(hh, mm, 0, 0);
+    if (start.getTime() < Date.now()) {
+      start.setDate(start.getDate() + 1);
+    }
+    const end = new Date(start.getTime() + 15 * 60 * 1000);
+    const pad = (n) => String(n).padStart(2, '0');
+    const fmtLocal = (d) => `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}T${pad(d.getHours())}${pad(d.getMinutes())}00`;
+    const nowUtcStamp = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
+
+    const icsLines = [
+      'BEGIN:VCALENDAR',
+      'VERSION:2.0',
+      'PRODID:-//Buhuale//YouTube Bedtime Shield//ZH-HANT',
+      'CALSCALE:GREGORIAN',
+      'METHOD:PUBLISH',
+      'BEGIN:VEVENT',
+      `UID:buhuale-bedtime-${pad(hh)}${pad(mm)}@buhuale.local`,
+      `DTSTAMP:${nowUtcStamp}`,
+      `DTSTART:${fmtLocal(start)}`,
+      `DTEND:${fmtLocal(end)}`,
+      'RRULE:FREQ=DAILY',
+      'SUMMARY:不滑了｜睡前護盾時間（把手機放房外）',
+      'DESCRIPTION:開啟手機整機灰階／睡眠模式，離開 YouTube / Shorts，先慢呼吸 60 秒再安心睡覺。',
+      'BEGIN:VALARM',
+      'TRIGGER:-PT10M',
+      'ACTION:DISPLAY',
+      'DESCRIPTION:還有 10 分鐘進入睡前護盾，準備收手機囉！',
+      'END:VALARM',
+      'END:VEVENT',
+      'END:VCALENDAR'
+    ];
+
+    const filename = `buhuale-bedtime-${pad(hh)}${pad(mm)}.ics`;
+    triggerDownload(icsLines.join('\r\n') + '\r\n', filename, 'text/calendar;charset=utf-8;');
+    showShieldToolToast(`已下載每日 ${state.bedtime} 睡前日曆提醒（${filename}），點開即可加入手機行事曆。`);
+  }
+
+  async function copyBedtimeReminder() {
+    const text = `【不滑了睡前提醒】今晚 ${state.bedtime} 開始睡前 1 小時護盾：開啟手機灰階／睡眠模式、離開 YouTube / Shorts，先慢呼吸 60 秒再把手機放到房外充電。`;
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        await navigator.clipboard.writeText(text);
+      } else {
+        throw new Error('clipboard unavailable');
+      }
+    } catch (_err) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.setAttribute('readonly', '');
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      document.body.removeChild(ta);
+    }
+    showShieldToolToast('已複製睡前提醒文字，可貼到手機提醒事項、捷徑或鬧鐘備忘。');
   }
 
   // ========================================================================
-  // Page 4: Fullscreen Gentle Lock Overlay & 5-Min Buffer Timer
+  // Page 4: Fullscreen 60-Second Slow Breathing Cooldown Overlay
   // ========================================================================
-  function openLockOverlay(initialSubState) {
+  function openLockOverlay() {
     document.getElementById('lock-overlay').hidden = false;
     document.body.style.overflow = 'hidden';
 
     document.getElementById('lock-time-display').textContent = state.bedtime;
-    document.getElementById('lock-streak-display').textContent = `${state.streakDays} 天`;
-    challengeCompletedInModal = false;
-
-    const target = initialSubState || (bufferRemainingSec > 0 ? 'buffer' : 'prompt');
-    showLockSubState(target);
+    document.getElementById('lock-streak-display').textContent = `${getCurrentStreak()} 天`;
+    document.getElementById('lock-state-breathing').hidden = false;
+    document.getElementById('lock-state-done').hidden = true;
+    startBreathingCooldown();
   }
 
   function closeLockOverlay() {
+    stopBreathingCooldown();
     document.getElementById('lock-overlay').hidden = true;
     document.body.style.overflow = '';
   }
 
-  function showLockSubState(subState) {
-    document.getElementById('lock-state-prompt').hidden = subState !== 'prompt';
-    document.getElementById('lock-state-buffer').hidden = subState !== 'buffer';
-    document.getElementById('lock-state-done').hidden = subState !== 'done';
+  function startBreathingCooldown() {
+    stopBreathingCooldown();
+    breathRemainingSec = BREATH_DURATION_SEC;
+    updateBreathingUI();
 
-    if (subState === 'done') {
-      document.getElementById('lock-done-streak-note').textContent =
-        `晚安！目前連續挑戰：${state.streakDays} 天`;
-      const recordBtn = document.getElementById('lock-done-record-btn');
-      recordBtn.innerHTML = `
-        <span class="material-symbols-outlined" aria-hidden="true">emoji_events</span>
-        <span>${challengeCompletedInModal ? '已紀錄今晚挑戰，返回護盾頁' : '紀錄今晚挑戰 +1 天並返回'}</span>
-      `;
-    }
-  }
-
-  function startBufferCountdown() {
-    stopBufferCountdown();
-    bufferRemainingSec = BUFFER_DURATION_SEC;
-    updateBufferUI();
-    showLockSubState('buffer');
-
-    bufferTimerId = window.setInterval(() => {
-      bufferRemainingSec -= 1;
-      if (bufferRemainingSec <= 0) {
-        stopBufferCountdown();
-        openLockOverlay('prompt');
+    breathTimerId = window.setInterval(() => {
+      breathRemainingSec -= 1;
+      if (breathRemainingSec <= 0) {
+        breathRemainingSec = 0;
+        updateBreathingUI();
+        stopBreathingCooldown();
+        document.getElementById('breath-phase-text').textContent = '已完成 60 秒降溫';
         return;
       }
-      updateBufferUI();
+      updateBreathingUI();
     }, 1000);
   }
 
-  function stopBufferCountdown() {
-    if (bufferTimerId !== null) {
-      window.clearInterval(bufferTimerId);
-      bufferTimerId = null;
+  function stopBreathingCooldown() {
+    if (breathTimerId !== null) {
+      window.clearInterval(breathTimerId);
+      breathTimerId = null;
     }
-    bufferRemainingSec = 0;
-    const pill = document.getElementById('header-buffer-pill');
-    if (pill) pill.hidden = true;
   }
 
-  function updateBufferUI() {
-    const formatted = formatMMSS(bufferRemainingSec);
-    const pct = Math.max(0, Math.min(100, (bufferRemainingSec / BUFFER_DURATION_SEC) * 100));
+  function updateBreathingUI() {
+    const formatted = formatMMSS(breathRemainingSec);
+    const pct = Math.max(0, Math.min(100, (breathRemainingSec / BREATH_DURATION_SEC) * 100));
+    const elapsed = BREATH_DURATION_SEC - breathRemainingSec;
+    const cyclePos = elapsed % 12; // 4s inhale -> 4s hold -> 4s exhale
 
-    document.getElementById('buffer-countdown-display').textContent = formatted;
-    document.getElementById('buffer-progress-bar').style.width = `${pct}%`;
+    const circleEl = document.getElementById('breath-circle');
+    const phaseEl = document.getElementById('breath-phase-text');
+    document.getElementById('breath-countdown-display').textContent = formatted;
+    document.getElementById('breath-progress-bar').style.width = `${pct}%`;
 
-    const pill = document.getElementById('header-buffer-pill');
-    const pillText = document.getElementById('header-buffer-text');
-    pill.hidden = false;
-    pillText.textContent = formatted;
+    if (cyclePos < 4) {
+      circleEl.className = 'breath-circle phase-inhale';
+      phaseEl.textContent = '緩慢吸氣';
+    } else if (cyclePos < 8) {
+      circleEl.className = 'breath-circle phase-hold';
+      phaseEl.textContent = '輕輕停留';
+    } else {
+      circleEl.className = 'breath-circle phase-exhale';
+      phaseEl.textContent = '慢慢吐氣';
+    }
   }
 
   // ========================================================================
@@ -1686,6 +1814,13 @@
     const blockedText = state.blacklistedCategories.length > 0
       ? state.blacklistedCategories.join('、')
       : '高刺激類別（尚未勾選）';
+    const streak = getCurrentStreak();
+    const streakTeenPhrase = streak > 0
+      ? `目前已連續 ${streak} 天完成睡前放手機打卡！`
+      : '今天想一起開始第 1 天的睡前放手機挑戰！';
+    const streakParentPhrase = streak > 0
+      ? `試著先肯定孩子已連續 ${streak} 天完成睡前打卡，`
+      : '試著先用好奇取代責備，';
 
     document.getElementById('reading-teen-bedtime').textContent = state.bedtime;
     const parentSleepEl = document.getElementById('reading-parent-sleep-text');
@@ -1695,16 +1830,16 @@
       parentSleepEl.innerHTML =
         `最近最常出現的是 <strong>${escapeHtml(topName)}</strong>，<strong>23:00–05:00</strong> 共有 <strong>${takeoutData.lateNightCount} 支</strong>活躍紀錄。建議與孩子約定「客廳充電區」，在 <span id="reading-parent-bedtime" class="mono">${escapeHtml(state.bedtime)}</span> 護盾啟動時一起把手機放房外。`;
       document.getElementById('reading-teen-prompt').textContent =
-        `主動和家人分享本機紀錄，你可以這樣說：「我最近最常看的是 ${topName}，23:00–05:00 有 ${takeoutData.lateNightCount} 支；我有把${blockedText}設進黑名單，目標每天控制在 ${state.dailyVideoGoal} 支內，目前已連續 ${state.streakDays} 天完成睡前挑戰！」`;
+        `主動和家人分享本機紀錄，你可以這樣說：「我最近最常看的是 ${topName}，23:00–05:00 有 ${takeoutData.lateNightCount} 支；我有把${blockedText}設進黑名單，目標每天控制在 ${state.dailyVideoGoal} 支內，${streakTeenPhrase}」`;
       document.getElementById('reading-parent-prompt').textContent =
-        `試著先肯定孩子已連續 ${state.streakDays} 天完成睡前挑戰，再一起聊聊：「最近最常出現的是 ${topName}，23:00–05:00 共有 ${takeoutData.lateNightCount} 支，我們要不要一起挑幾個白天看的頻道、晚上留給休息？」`;
+        `${streakParentPhrase}再一起聊聊：「最近最常出現的是 ${topName}，23:00–05:00 共有 ${takeoutData.lateNightCount} 支，我們要不要一起挑幾個白天看的頻道、晚上留給休息？」`;
     } else {
       parentSleepEl.innerHTML =
         `預設資料顯示 <span id="reading-parent-bedtime" class="mono">${escapeHtml(state.bedtime)}</span> 後累計 ${appData.meta.totalLateNightMinutes} 分鐘使用。建議與孩子約定「客廳充電區」，在睡前護盾啟動時一起把手機放房外。`;
       document.getElementById('reading-teen-prompt').textContent =
-        `主動和家人分享本週報表，你可以這樣說：「我有把${blockedText}過濾掉了，平日也控制在 ${appData.meta.weekdayAvgMinutes} 分鐘左右，這週已經連續 ${state.streakDays} 天完成睡前放手機挑戰！」`;
+        `主動和家人分享本週報表，你可以這樣說：「我有把${blockedText}過濾掉了，平日也控制在 ${appData.meta.weekdayAvgMinutes} 分鐘左右，${streakTeenPhrase}」`;
       document.getElementById('reading-parent-prompt').textContent =
-        `試著先肯定孩子已連續 ${state.streakDays} 天完成睡前挑戰，再一起討論：「我發現週末比平日多滑了 ${appData.meta.weekendDiffMinutes} 分鐘，我們週末可以一起安排什麼好玩的活動嗎？」`;
+        `${streakParentPhrase}再一起討論：「我發現週末比平日多滑了 ${appData.meta.weekendDiffMinutes} 分鐘，我們週末可以一起安排什麼好玩的活動嗎？」`;
     }
   }
 
@@ -1758,7 +1893,8 @@
         ['命中黑名單支數', matchStats.matchedCount],
         ['每日觀看目標（支/日）', state.dailyVideoGoal],
         ['睡前護盾設定時間', state.bedtime],
-        ['連續睡眠挑戰天數', state.streakDays],
+        ['連續睡眠挑戰打卡天數', getCurrentStreak()],
+        ['累計打卡天數', state.checkInDates.length],
         ['已開啟類別黑名單', state.blacklistedCategories.join(' / ') || '無'],
         ['自訂過濾關鍵字', state.customKeywords.join(' / ') || '無'],
         [],
@@ -1784,7 +1920,8 @@
         ['睡前 1 小時入睡延遲風險（分鐘）', meta.sleepDelayRiskMinutes],
         ['目前每日自主上限（分鐘）', state.dailyLimitMinutes],
         ['睡前溫和鎖定時間', state.bedtime],
-        ['連續睡眠挑戰天數', state.streakDays],
+        ['連續睡眠挑戰打卡天數', getCurrentStreak()],
+        ['累計打卡天數', state.checkInDates.length],
         ['已開啟類別黑名單', state.blacklistedCategories.join(' / ') || '無'],
         ['自訂過濾關鍵字', state.customKeywords.join(' / ') || '無'],
         [],
@@ -1830,11 +1967,11 @@
         `2. 平日 vs 週末：平日 ${td.weekdayCount} 支 / 週末 ${td.weekendCount} 支`,
         `3. 深夜 23:00–05:00 活躍：${td.lateNightCount} 支`,
         `4. 命中黑名單關鍵字：${matchStats.matchedCount} 支`,
-        `5. 每日觀看目標：${state.dailyVideoGoal} 支/日｜睡前護盾：${state.bedtime}（連續挑戰 ${state.streakDays} 天）`,
+        `5. 每日觀看目標：${state.dailyVideoGoal} 支/日｜睡前護盾：${state.bedtime}（連續打卡 ${getCurrentStreak()} 天）`,
         `6. 常看頻道 Top 5：${td.topChannels.map((c) => `${c.name}(${c.count})`).join('、')}`,
         '--------------------------------------------',
         '【非衝突式親子共讀建議】',
-        `試著先肯定孩子已連續 ${state.streakDays} 天完成睡前挑戰，再一起聊聊：「最近最常出現的是 ${td.topChannels[0]?.name || '常看頻道'}，23:00–05:00 共有 ${td.lateNightCount} 支，我們要不要一起設定晚上休息的約定？」`
+        `試著先${getCurrentStreak() > 0 ? `肯定孩子已連續 ${getCurrentStreak()} 天完成睡前打卡` : '用好奇取代責備'}，再一起聊聊：「最近最常出現的是 ${td.topChannels[0]?.name || '常看頻道'}，23:00–05:00 共有 ${td.lateNightCount} 支，我們要不要一起設定晚上休息的約定？」`
       ];
     } else {
       const meta = appData.meta;
@@ -1847,12 +1984,12 @@
         `3. ${state.bedtime} 後觀看總計：${meta.totalLateNightMinutes} 分鐘（集中於 ${meta.lateNightNightsCount} 晚）`,
         `4. 睡眠風險提醒：睡前 1 小時滑手機平均延遲入睡 ${meta.sleepDelayRiskMinutes} 分鐘`,
         `5. 自主護盾設定：每日上限 ${state.dailyLimitMinutes} 分鐘｜睡前鎖定 ${state.bedtime}`,
-        `6. 連續睡眠挑戰：${state.streakDays} 天`,
+        `6. 連續睡眠挑戰打卡：${getCurrentStreak()} 天`,
         `7. 已封鎖類別：${state.blacklistedCategories.join('、') || '無'}`,
         `8. 自訂關鍵字：${state.customKeywords.join('、') || '無'}`,
         '--------------------------------------------',
         '【非衝突式親子共讀建議】',
-        `試著先肯定孩子已連續 ${state.streakDays} 天完成睡前挑戰，再一起討論：「週末比平日多滑了 ${meta.weekendDiffMinutes} 分鐘，我們週末可以一起安排什麼好玩的活動嗎？」`
+        `試著先${getCurrentStreak() > 0 ? `肯定孩子已連續 ${getCurrentStreak()} 天完成睡前打卡` : '用好奇取代責備'}，再一起討論：「週末比平日多滑了 ${meta.weekendDiffMinutes} 分鐘，我們週末可以一起安排什麼好玩的活動嗎？」`
       ];
     }
 
@@ -1867,13 +2004,16 @@
     } catch (_err) {
       // Ignore restricted storage mode
     }
-    stopBufferCountdown();
+    stopBreathingCooldown();
     closeLockOverlay();
     state = cloneDefaultState();
     dataMode = 'default';
     takeoutRange = '90d';
     takeoutRawParsed = null;
     takeoutData = null;
+
+    const shieldToast = document.getElementById('shield-tool-toast');
+    if (shieldToast) shieldToast.hidden = true;
 
     const feedback = document.getElementById('challenge-feedback');
     if (feedback) feedback.hidden = true;
@@ -1912,11 +2052,6 @@
     // Analytics -> Shield shortcut
     document.getElementById('goto-shield-btn').addEventListener('click', () => switchPage('shield'));
 
-    // Header buffer countdown pill -> reopen countdown modal
-    document.getElementById('header-buffer-pill').addEventListener('click', () => {
-      openLockOverlay('buffer');
-    });
-
     // Google Takeout import controls
     const fileInput = document.getElementById('takeout-file-input');
     document.getElementById('import-takeout-btn').addEventListener('click', () => fileInput.click());
@@ -1954,40 +2089,28 @@
       updateBedtime(e.target.value);
     });
 
-    document.getElementById('grayscale-switch').addEventListener('click', () => {
-      state.grayscaleEnabled = !state.grayscaleEnabled;
-      saveState();
-      renderShieldPage();
+    document.getElementById('preview-lock-btn').addEventListener('click', () => {
+      openLockOverlay();
     });
 
-    document.getElementById('preview-lock-btn').addEventListener('click', () => {
-      openLockOverlay('prompt');
-    });
+    document.getElementById('download-ics-btn').addEventListener('click', downloadBedtimeIcs);
+    document.getElementById('copy-reminder-btn').addEventListener('click', copyBedtimeReminder);
 
     document.getElementById('start-challenge-btn').addEventListener('click', () => {
-      incrementSleepStreak('已確認手機放房外，');
+      completeTodayCheckIn('已確認手機放房外，');
     });
 
-    // Lock overlay events
+    // 60s Breathing Cooldown overlay events
     document.getElementById('lock-close-btn').addEventListener('click', closeLockOverlay);
-    document.getElementById('lock-sleep-btn').addEventListener('click', () => {
-      stopBufferCountdown();
-      showLockSubState('done');
-    });
-    document.getElementById('lock-buffer-btn').addEventListener('click', startBufferCountdown);
-    document.getElementById('buffer-sleep-now-btn').addEventListener('click', () => {
-      stopBufferCountdown();
-      showLockSubState('done');
-    });
-    document.getElementById('buffer-minimize-btn').addEventListener('click', closeLockOverlay);
-
-    document.getElementById('lock-done-record-btn').addEventListener('click', () => {
-      if (!challengeCompletedInModal) {
-        incrementSleepStreak('完成睡前護盾並放手機，');
-        challengeCompletedInModal = true;
-      }
-      closeLockOverlay();
-      switchPage('shield');
+    document.getElementById('breath-restart-btn').addEventListener('click', startBreathingCooldown);
+    document.getElementById('lock-checkin-btn').addEventListener('click', () => {
+      stopBreathingCooldown();
+      const result = completeTodayCheckIn('完成 60 秒慢呼吸降溫，');
+      document.getElementById('lock-done-streak-note').textContent = result.alreadyDone
+        ? `晚安！今天已完成打卡，目前連續：${result.streak} 天`
+        : `晚安！已完成今日打卡，目前連續：${result.streak} 天`;
+      document.getElementById('lock-state-breathing').hidden = true;
+      document.getElementById('lock-state-done').hidden = false;
     });
     document.getElementById('lock-done-return-btn').addEventListener('click', () => {
       closeLockOverlay();
