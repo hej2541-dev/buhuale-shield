@@ -71,6 +71,12 @@
           </span>
         </div>
 
+        <!-- Sample Mode Banner (Explicitly shown before user imports personal JSON) -->
+        <div id="sample-mode-banner" class="sample-mode-banner" role="status" aria-live="polite">
+          <span class="material-symbols-outlined" style="font-size:18px;flex-shrink:0;" aria-hidden="true">info</span>
+          <span>目前為範例展示資料，匯入後顯示個人真實紀錄</span>
+        </div>
+
         <!-- Local Google Takeout Import Bar -->
         <section class="import-bar" aria-label="匯入 YouTube 觀看紀錄">
           <div class="import-bar-head">
@@ -110,8 +116,49 @@
             </ol>
           </details>
 
+          <div id="takeout-range-switcher" class="range-switcher" hidden role="group" aria-label="統計時間範圍">
+            <button type="button" class="range-tab" data-range="30d" aria-pressed="false">最近 30 天</button>
+            <button type="button" class="range-tab" data-range="90d" aria-pressed="true">最近 90 天</button>
+            <button type="button" class="range-tab" data-range="all" aria-pressed="false">全部</button>
+          </div>
+
           <p id="import-error-banner" class="import-error" hidden role="alert"></p>
         </section>
+
+        <!-- Data Validation Summary Card (Shown after real Takeout import) -->
+        <article id="validation-summary-card" class="card" hidden aria-label="資料驗證摘要">
+          <div class="card-header">
+            <div class="card-header-left">
+              <div class="icon-badge teal">
+                <span class="material-symbols-outlined" aria-hidden="true">fact_check</span>
+              </div>
+              <div>
+                <h2 class="card-title">資料驗證摘要</h2>
+                <p id="val-range-label" class="card-subtitle">已依本地時區完成解析與排除</p>
+              </div>
+            </div>
+            <span id="val-tz-badge" class="badge teal mono">本機時區</span>
+          </div>
+
+          <div class="validation-grid">
+            <div class="validation-item">
+              <span class="validation-label">目前有效筆數</span>
+              <span id="val-valid-count" class="validation-val mono">0 筆</span>
+            </div>
+            <div class="validation-item">
+              <span class="validation-label">已略過筆數</span>
+              <span id="val-skipped-count" class="validation-val mono">0 筆</span>
+            </div>
+            <div class="validation-item is-wide">
+              <span class="validation-label">實際日期區間</span>
+              <span id="val-date-range" class="validation-val mono">—</span>
+            </div>
+            <div class="validation-item is-wide">
+              <span class="validation-label">偵測時區（所有小時統計皆採本地時間）</span>
+              <span id="val-timezone" class="validation-val mono">—</span>
+            </div>
+          </div>
+        </article>
 
         <!-- KPI Summary Grid (Switches cleanly between default minutes and honest Takeout counts) -->
         <div class="kpi-grid">
@@ -263,6 +310,23 @@
             <span class="material-symbols-outlined" style="font-size:16px;color:#D99B38;" aria-hidden="true">insights</span>
             <span id="trend-chart-note">週四起連續 <strong id="analytics-streak-inline">4</strong> 天達成睡前護盾挑戰，深夜觀看歸零。</span>
           </div>
+        </article>
+
+        <!-- Late-Night 23:00–05:00 Detail Preview Card (Shown after real Takeout import) -->
+        <article id="late-night-preview-card" class="card" hidden aria-label="深夜明細預覽">
+          <div class="card-header">
+            <div class="card-header-left">
+              <div class="icon-badge red">
+                <span class="material-symbols-outlined" aria-hidden="true">nights_stay</span>
+              </div>
+              <div>
+                <h2 class="card-title">深夜 23:00–05:00 明細預覽（前 5 筆）</h2>
+                <p id="late-night-preview-tz" class="card-subtitle">依瀏覽器本地時區計算</p>
+              </div>
+            </div>
+            <span id="late-night-preview-badge" class="badge red mono">0 支</span>
+          </div>
+          <ul id="late-night-preview-list" class="history-list"></ul>
         </article>
 
         <!-- Recent Watch History -->

@@ -9,8 +9,11 @@
 
   const STORAGE_KEY = 'buhuale_shield_state_v1';
   const BUFFER_DURATION_SEC = 5 * 60;
-  const TAKEOUT_DAYS_WINDOW = 90;
-  const TAKEOUT_MAX_RECORDS = 1000;
+  const RANGE_LABELS = {
+    '30d': '最近 30 天',
+    '90d': '最近 90 天',
+    'all': '全部'
+  };
 
   const FILTER_CATEGORIES = [
     { id: '美妝穿搭', icon: 'face_retouching_natural', keywords: ['美妝', '穿搭', '彩妝', '唇釉', '底妝', '顯瘦', '妝容', '偽素顏', '護膚', 'makeup', 'fashion', 'ootd'] },
@@ -98,8 +101,10 @@
 
   let appData = FALLBACK_DATA;
   let state = loadState();
-  let dataMode = 'default'; // 'default' | 'takeout'
-  let takeoutData = null;   // parsed Google Takeout summary + records
+  let dataMode = 'default';   // 'default' | 'takeout'
+  let takeoutRange = '90d';   // '30d' | '90d' | 'all'
+  let takeoutRawParsed = null; // { allValidRecords, totalRawCount, skippedCount, timeZoneLabel }
+  let takeoutData = null;     // summarized view for current takeoutRange
   let currentSampleIndex = 0;
   let categoryChart = null;
   let trendChart = null;
@@ -213,24 +218,46 @@
     return { raw, text: `${Math.round(raw)}%` };
   }
 
+  function getBrowserTimeZoneLabel() {
+    let tzName = '';
+    try {
+      tzName = Intl.DateTimeFormat().resolvedOptions().timeZone || '';
+    } catch (_err) {
+      tzName = '';
+    }
+    const offsetMin = -new Date().getTimezoneOffset();
+    const sign = offsetMin >= 0 ? '+' : '-';
+    const absMin = Math.abs(offsetMin);
+    const hrs = Math.floor(absMin / 60);
+    const mins = absMin % 60;
+    const utcStr = mins === 0
+      ? `UTC${sign}${hrs}`
+      : `UTC${sign}${hrs}:${String(mins).padStart(2, '0')}`;
+    return tzName ? `${tzName}（${utcStr}）` : utcStr;
+  }
+
   // ========================================================================
-  // Google Takeout YouTube History Parser (100% client-side)
+  // Google Takeout YouTube History Parser (100% client-side, local timezone)
   // ========================================================================
   function cleanTakeoutTitle(rawTitle) {
     if (typeof rawTitle !== 'string') return '';
     return rawTitle
-      .replace(/^(Watched|Viewed)\s+/i, '')
-      .replace(/^(觀看了|已觀看|看過)\s*/, '')
+      .replace(/^Watched\s+/i, '')
+      .replace(/^觀看了\s*/, '')
       .trim();
   }
 
   function isRemovedOrInvalidEntry(entry, cleanedTitle) {
     const rawTitle = typeof entry.title === 'string' ? entry.title.trim() : '';
-    // Exclude YouTube search history entries
-    if (/^(Searched for\s+|搜尋了\s*)/i.test(rawTitle)) return true;
-    if (typeof entry.titleUrl === 'string' && entry.titleUrl.toLowerCase().includes('/results?search_query=')) {
-      return true;
-    }
+    const titleUrl = typeof entry.titleUrl === 'string' ? entry.titleUrl.trim() : '';
+
+    // Strictly require a non-empty titleUrl
+    if (!titleUrl) return true;
+
+    // Strictly exclude searches and Viewed entries
+    if (/^(Searched for\s+|搜尋了\s*|Viewed\s+)/i.test(rawTitle)) return true;
+    if (titleUrl.toLowerCase().includes('/results?search_query=')) return true;
+
     if (!cleanedTitle) return true;
     const lower = cleanedTitle.toLowerCase();
     if (lower.startsWith('http://') || lower.startsWith('https://')) return true;
@@ -278,13 +305,14 @@
         continue;
       }
 
-      const titleUrl = typeof entry.titleUrl === 'string' ? entry.titleUrl : '';
+      const titleUrl = entry.titleUrl.trim();
       const channel = (Array.isArray(entry.subtitles) && entry.subtitles[0] && typeof entry.subtitles[0].name === 'string' && entry.subtitles[0].name.trim())
         ? entry.subtitles[0].name.trim()
         : '未知頻道';
 
+      // Strictly use browser local timezone methods (never getUTCHours)
       const hour = timeVal.getHours();
-      const isLateNight = hour >= 23 || hour < 5; // 23:00–05:00
+      const isLateNight = hour >= 23 || hour < 5; // 23:00–05:00 local time
       const jsDay = timeVal.getDay(); // 0=Sun..6=Sat
       const dayIndex = jsDay === 0 ? 6 : jsDay - 1; // 0=Mon..6=Sun
       const isWeekend = jsDay === 0 || jsDay === 6;
@@ -311,20 +339,40 @@
     }
 
     if (parsedValid.length === 0) {
-      throw new Error('找不到有效的 YouTube 觀看紀錄（已自動跳過無標題、已移除或格式不符的項目）。');
+      throw new Error('找不到有效的 YouTube 觀看紀錄（已排除搜尋、Viewed、無連結、已移除或格式不符的項目）。');
     }
 
-    // Sort newest first, filter to latest 90 days AND cap at latest 1,000 items
+    // Sort newest first; keep ALL valid records (no 1,000 hard cap)
     parsedValid.sort((a, b) => b.timestampMs - a.timestampMs);
-    const newestMs = parsedValid[0].timestampMs;
-    const cutoffMs = newestMs - TAKEOUT_DAYS_WINDOW * 24 * 60 * 60 * 1000;
-    const windowed = parsedValid.filter((r) => r.timestampMs >= cutoffMs).slice(0, TAKEOUT_MAX_RECORDS);
+
+    return {
+      allValidRecords: parsedValid,
+      totalRawCount: rawJson.length,
+      skippedCount,
+      timeZoneLabel: getBrowserTimeZoneLabel()
+    };
+  }
+
+  function summarizeTakeoutRecords(parsedBundle, rangeKey) {
+    const allRecords = parsedBundle.allValidRecords;
+    const newestMs = allRecords[0].timestampMs;
+    let windowed = allRecords;
+
+    if (rangeKey === '30d') {
+      const cutoffMs = newestMs - 30 * 24 * 60 * 60 * 1000;
+      windowed = allRecords.filter((r) => r.timestampMs >= cutoffMs);
+    } else if (rangeKey === '90d') {
+      const cutoffMs = newestMs - 90 * 24 * 60 * 60 * 1000;
+      windowed = allRecords.filter((r) => r.timestampMs >= cutoffMs);
+    }
 
     const oldestMs = windowed[windowed.length - 1].timestampMs;
-    const rangeLabel = `${formatDateSlash(new Date(oldestMs))} – ${formatDateSlash(new Date(newestMs))}`;
+    const latestMs = windowed[0].timestampMs;
+    const rangeLabel = `${formatDateSlash(new Date(oldestMs))} – ${formatDateSlash(new Date(latestMs))}`;
 
     const totalCount = windowed.length;
-    const lateNightCount = windowed.filter((r) => r.isLateNight).length;
+    const lateNightRecords = windowed.filter((r) => r.isLateNight);
+    const lateNightCount = lateNightRecords.length;
     const shortsCount = windowed.filter((r) => r.isSuspectedShorts).length;
     const weekdayCount = windowed.filter((r) => !r.isWeekend).length;
     const weekendCount = windowed.filter((r) => r.isWeekend).length;
@@ -345,10 +393,14 @@
       .map(([name, count]) => ({ name, count }));
 
     return {
+      rangeKey,
+      rangeTitle: RANGE_LABELS[rangeKey] || '全部',
       records: windowed,
-      totalRawCount: rawJson.length,
-      totalValidCount: parsedValid.length,
-      skippedCount,
+      lateNightRecords,
+      totalRawCount: parsedBundle.totalRawCount,
+      totalValidAllCount: allRecords.length,
+      skippedCount: parsedBundle.skippedCount,
+      timeZoneLabel: parsedBundle.timeZoneLabel,
       rangeLabel,
       totalCount,
       lateNightCount,
@@ -359,6 +411,17 @@
       weekdayLateCounts,
       topChannels
     };
+  }
+
+  function applyTakeoutRange(rangeKey) {
+    if (!takeoutRawParsed || !RANGE_LABELS[rangeKey]) return;
+    takeoutRange = rangeKey;
+    takeoutData = summarizeTakeoutRecords(takeoutRawParsed, takeoutRange);
+    syncConnectionUI();
+    renderAnalytics();
+    renderQuickChannelBlock();
+    renderHistoryBlacklistMatches();
+    updateReadingDynamicText();
   }
 
   function handleTakeoutFileChange(event) {
@@ -374,7 +437,8 @@
       try {
         const text = String(reader.result || '').replace(/^\uFEFF/, '');
         const parsed = JSON.parse(text);
-        takeoutData = parseGoogleTakeout(parsed);
+        takeoutRawParsed = parseGoogleTakeout(parsed);
+        takeoutData = summarizeTakeoutRecords(takeoutRawParsed, takeoutRange);
         dataMode = 'takeout';
         syncConnectionUI();
         renderShieldPage();
@@ -399,7 +463,9 @@
 
   function revertToDefaultData() {
     dataMode = 'default';
+    takeoutRawParsed = null;
     takeoutData = null;
+    takeoutRange = '90d';
     document.getElementById('import-error-banner').hidden = true;
     syncConnectionUI();
     renderShieldPage();
@@ -419,6 +485,10 @@
     const importDesc = document.getElementById('import-status-desc');
     const importBtnLabel = document.getElementById('import-btn-label');
     const revertBtn = document.getElementById('revert-default-btn');
+    const sampleBanner = document.getElementById('sample-mode-banner');
+    const rangeSwitcher = document.getElementById('takeout-range-switcher');
+    const validationCard = document.getElementById('validation-summary-card');
+    const latePreviewCard = document.getElementById('late-night-preview-card');
 
     if (dataMode === 'takeout' && takeoutData) {
       pill.className = 'status-pill is-connected';
@@ -427,9 +497,17 @@
       importBar.classList.add('is-loaded');
       importIcon.textContent = 'check_circle';
       importTitle.textContent = `已載入本機 YouTube 紀錄（${takeoutData.totalCount} 筆）`;
-      importDesc.textContent = `範圍：最近 90 天內（最多 1,000 筆）· 已略過 ${takeoutData.skippedCount} 筆搜尋／無效／已移除項目。`;
+      importDesc.textContent = `目前範圍：${takeoutData.rangeTitle} · 已略過 ${takeoutData.skippedCount} 筆搜尋／Viewed／無連結／無效項目。`;
       importBtnLabel.textContent = '重新匯入 (.json)';
       revertBtn.hidden = false;
+      sampleBanner.hidden = true;
+      rangeSwitcher.hidden = false;
+      validationCard.hidden = false;
+      latePreviewCard.hidden = false;
+
+      rangeSwitcher.querySelectorAll('.range-tab').forEach((btn) => {
+        btn.setAttribute('aria-pressed', String(btn.dataset.range === takeoutRange));
+      });
     } else {
       pill.className = 'status-pill is-idle';
       pillIcon.textContent = 'cloud_off';
@@ -440,6 +518,10 @@
       importDesc.innerHTML = '支援 Google Takeout 的 <code>watch-history.json</code>，資料僅於瀏覽器本機解析。';
       importBtnLabel.textContent = '匯入 YouTube 紀錄 (.json)';
       revertBtn.hidden = true;
+      sampleBanner.hidden = false;
+      rangeSwitcher.hidden = true;
+      validationCard.hidden = true;
+      latePreviewCard.hidden = true;
     }
   }
 
@@ -743,9 +825,19 @@
     setProgressRow(3, '命中黑名單關鍵字佔比', hitPct, hitPct.raw >= 30 ? 'is-red' : 'is-teal',
       `${matchStats.matchedCount} 支 / ${td.totalCount} 支（依目前 ${state.blacklistedCategories.length} 類與 ${state.customKeywords.length} 個關鍵字）`);
 
+    // Data Validation Summary
+    document.getElementById('val-range-label').textContent = `目前區間：${td.rangeTitle}（原始 JSON 共 ${td.totalRawCount} 筆）`;
+    document.getElementById('val-tz-badge').textContent = td.timeZoneLabel.split('（')[0] || td.timeZoneLabel;
+    document.getElementById('val-valid-count').textContent = td.rangeKey === 'all'
+      ? `${td.totalCount} 筆`
+      : `${td.totalCount} 筆（全檔有效 ${td.totalValidAllCount} 筆）`;
+    document.getElementById('val-skipped-count').textContent = `${td.skippedCount} 筆`;
+    document.getElementById('val-date-range').textContent = td.rangeLabel;
+    document.getElementById('val-timezone').textContent = td.timeZoneLabel;
+
     // Charts Metadata
     document.getElementById('chart-1-title').textContent = '常看頻道 Top 5';
-    document.getElementById('chart-1-subtitle').textContent = '單位：支（依最近 90 天內最多 1,000 筆統計）';
+    document.getElementById('chart-1-subtitle').textContent = `單位：支（${td.rangeTitle} · ${td.totalCount} 筆有效紀錄）`;
     document.getElementById('analytics-total-badge').textContent = `${td.totalCount} 支`;
     document.getElementById('category-chart-note').textContent =
       td.topChannels.length > 0
@@ -753,15 +845,45 @@
         : '無頻道資訊。';
 
     document.getElementById('chart-2-title').textContent = '星期分布：總支數 vs 深夜活躍';
-    document.getElementById('chart-2-subtitle').textContent = '對比週一至週日的觀看支數與 23:00–05:00 活躍支數';
+    document.getElementById('chart-2-subtitle').textContent = `對比週一至週日（時區：${td.timeZoneLabel}）`;
     document.getElementById('trend-chart-note').textContent =
       'Google Takeout 僅記錄點擊時間與影片標題，不包含實際停留秒數，故以「支數」誠實呈現。';
 
     document.getElementById('history-card-title').textContent = '最新匯入紀錄';
     document.getElementById('history-card-subtitle').textContent = `已解析 ${td.totalCount} 筆有效紀錄（顯示最新 8 筆）`;
 
+    renderLateNightPreview(td);
     renderWatchHistoryTakeout();
     renderChartsTakeout();
+  }
+
+  function renderLateNightPreview(td) {
+    const badge = document.getElementById('late-night-preview-badge');
+    const tzNote = document.getElementById('late-night-preview-tz');
+    const listEl = document.getElementById('late-night-preview-list');
+    if (!badge || !tzNote || !listEl) return;
+
+    badge.textContent = `${td.lateNightCount} 支`;
+    tzNote.textContent = `依瀏覽器本地時區 ${td.timeZoneLabel} 計算`;
+
+    if (td.lateNightRecords.length === 0) {
+      listEl.innerHTML = '<li class="history-item"><div class="history-main"><span class="section-meta">此時間範圍內沒有 23:00–05:00 的深夜觀看紀錄。</span></div></li>';
+      return;
+    }
+
+    listEl.innerHTML = td.lateNightRecords.slice(0, 5).map((item) => `
+      <li class="history-item">
+        <div class="history-main">
+          <span class="history-title">${escapeHtml(item.title)}</span>
+          <div class="history-meta">
+            <span class="mono">${escapeHtml(item.date)} ${escapeHtml(item.time)}</span>
+            <span class="badge navy">${escapeHtml(item.creator)}</span>
+            ${item.isSuspectedShorts ? '<span class="badge amber">疑似 Shorts</span>' : ''}
+          </div>
+        </div>
+        <span class="history-dur mono" style="color:#C04A4A;">${escapeHtml(item.time)}</span>
+      </li>
+    `).join('');
   }
 
   function setProgressRow(idx, label, pctObj, toneClass, detail) {
@@ -1623,8 +1745,12 @@
         ['不滑了｜YouTube / Shorts 自主護盾 — 本機紀錄統計報表'],
         ['資料來源', 'Google Takeout（watch-history.json，100% 本機解析）'],
         ['統計說明', 'Takeout 不含觀看秒數，故以下皆以「觀看支數」誠實統計；疑似 Shorts 係依關鍵字與網址粗略識別'],
+        ['統計範圍', td.rangeTitle],
         ['紀錄區間', td.rangeLabel],
-        ['有效觀看支數（最近90天/上限1000筆）', td.totalCount],
+        ['偵測時區（本地時間）', td.timeZoneLabel],
+        ['目前範圍有效支數', td.totalCount],
+        ['全檔有效總筆數', td.totalValidAllCount],
+        ['已略過筆數', td.skippedCount],
         ['疑似 Shorts 支數', td.shortsCount],
         ['深夜 23:00–05:00 活躍支數', td.lateNightCount],
         ['平日觀看支數', td.weekdayCount],
@@ -1695,7 +1821,9 @@
       const matchStats = computeRecordBlacklistMatches();
       lines = [
         '【不滑了｜YouTube / Shorts 自主護盾】本機紀錄共讀摘要',
-        `紀錄區間：${td.rangeLabel}`,
+        `紀錄區間：${td.rangeLabel}（${td.rangeTitle}）`,
+        `偵測時區：${td.timeZoneLabel}`,
+        `資料驗證：有效 ${td.totalCount} 筆（全檔 ${td.totalValidAllCount} 筆）／已略過 ${td.skippedCount} 筆`,
         '說明：Google Takeout 不含觀看秒數，以下均以觀看支數呈現。',
         '--------------------------------------------',
         `1. 有效觀看支數：${td.totalCount} 支（含疑似 Shorts ${td.shortsCount} 支）`,
@@ -1743,6 +1871,8 @@
     closeLockOverlay();
     state = cloneDefaultState();
     dataMode = 'default';
+    takeoutRange = '90d';
+    takeoutRawParsed = null;
     takeoutData = null;
 
     const feedback = document.getElementById('challenge-feedback');
@@ -1792,6 +1922,9 @@
     document.getElementById('import-takeout-btn').addEventListener('click', () => fileInput.click());
     fileInput.addEventListener('change', handleTakeoutFileChange);
     document.getElementById('revert-default-btn').addEventListener('click', revertToDefaultData);
+    document.querySelectorAll('#takeout-range-switcher .range-tab').forEach((btn) => {
+      btn.addEventListener('click', () => applyTakeoutRange(btn.dataset.range));
+    });
 
     // Filter page events
     document.getElementById('keyword-form').addEventListener('submit', handleAddKeyword);
